@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "NeatTab — 智能书签收藏与整理",
-  "short_name": "NeatTab",
+  "name": "Puffin — 智能书签收藏与整理",
+  "short_name": "Puffin",
   "version": "0.2.0",
   "description": "轻量浏览器书签助手，支持 AI 智能收藏当前页、批量命名归类、多级目录整理、规范化去重与本地备份快照。",
   "minimum_chrome_version": "110",
@@ -15,7 +15,7 @@
     "service_worker": "sw.js"
   },
   "action": {
-    "default_title": "NeatTab — 智能收藏",
+    "default_title": "Puffin — 智能收藏",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",

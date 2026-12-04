@@ -12,7 +12,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
       <select
         ref={ref}
         className={cn(
-          'w-full h-[34px] pl-3 pr-8 appearance-none rounded-none border border-line2 bg-surface text-[13px] text-ink font-sans shadow-[0_1px_1px_rgba(0,0,0,0.03)] cursor-pointer transition-[border-color,box-shadow] duration-120 hover:border-line3 focus:outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--blue-soft)] disabled:opacity-50',
+          'w-full h-[34px] pl-3 pr-8 appearance-none rounded-none border border-line2 bg-surface text-[13px] text-ink font-sans shadow-[0_1px_1px_rgba(0,0,0,0.03)] cursor-pointer transition-[border-color,box-shadow] duration-120 hover:border-line3 focus:outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)] disabled:opacity-50',
           className,
         )}
         {...props}

@@ -1,4 +1,4 @@
-# NeatTab — 智能书签收藏与整理
+# Puffin — 智能书签收藏与整理
 
 ![Version](https://img.shields.io/github/package-json/v/wxiach/neattab?style=flat-square&label=version&color=111827)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-2563eb?style=flat-square)

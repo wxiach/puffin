@@ -240,7 +240,7 @@ export function SettingsContent({
             <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3 items-center">
               <div className="text-[13px] font-medium text-ink">当前版本</div>
               <div className="flex items-center gap-2 text-[13px] text-ink">
-                <span className="font-medium">NeatTab</span>
+                <span className="font-mono font-semibold tracking-[-0.02em]">Puffin</span>
                 <span className="px-1.5 py-0.5 border border-line bg-subtle font-mono text-xs text-ink2">
                   v{version}
                 </span>

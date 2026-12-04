@@ -20,10 +20,10 @@
   --line3: #aeaeb2;
   --hover: rgba(0, 0, 0, 0.04);
 
-  --blue: #007aff;
-  --blue-hover: #0066d6;
-  --blue-soft: rgba(0, 122, 255, 0.1);
-  --blue-line: rgba(0, 122, 255, 0.36);
+  --accent: #e05a2b;
+  --accent-hover: #c84b20;
+  --accent-soft: rgba(224, 90, 43, 0.1);
+  --accent-line: rgba(224, 90, 43, 0.36);
 
   --amber: #c96a00;
   --amber-soft: rgba(255, 149, 0, 0.12);
@@ -33,10 +33,10 @@
   --emerald-soft: rgba(52, 199, 89, 0.12);
   --emerald-line: rgba(52, 199, 89, 0.34);
 
-  --danger: #ff3b30;
-  --danger-hover: #d70015;
-  --danger-soft: rgba(255, 59, 48, 0.1);
-  --danger-line: rgba(255, 59, 48, 0.32);
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --danger-line: rgba(220, 38, 38, 0.32);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0.5px 1px rgba(0, 0, 0, 0.04);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -61,10 +61,10 @@
   --line3: #48484a;
   --hover: rgba(255, 255, 255, 0.06);
 
-  --blue: #0a84ff;
-  --blue-hover: #409cff;
-  --blue-soft: rgba(10, 132, 255, 0.18);
-  --blue-line: rgba(10, 132, 255, 0.45);
+  --accent: #f27042;
+  --accent-hover: #e05a2b;
+  --accent-soft: rgba(242, 112, 66, 0.18);
+  --accent-line: rgba(242, 112, 66, 0.45);
 
   --amber: #ff9f0a;
   --amber-soft: rgba(255, 159, 10, 0.16);
@@ -102,10 +102,10 @@
   --color-line3: var(--line3);
   --color-hover: var(--hover);
 
-  --color-accent: var(--blue);
-  --color-accent-hover: var(--blue-hover);
-  --color-accent-soft: var(--blue-soft);
-  --color-accent-line: var(--blue-line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
   --color-amber-line: var(--amber-line);

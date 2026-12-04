@@ -586,7 +586,7 @@ export function PopupApp() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 h-[36px] px-2.5 border border-line2 bg-surface shadow-[inset_0_1px_1px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] duration-120 hover:border-line3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--blue-soft)]">
+            <div className="flex items-center gap-2.5 h-[36px] px-2.5 border border-line2 bg-surface shadow-[inset_0_1px_1px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] duration-120 hover:border-line3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
               <Favicon
                 url={tab?.url || ''}
                 fallbackText={urlInfo?.host || '?'}

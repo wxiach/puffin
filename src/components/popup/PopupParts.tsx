@@ -22,11 +22,11 @@ export function PopupTopBar({
       <span className="inline-flex items-center gap-2 min-w-0">
         <img
           src="./icons/32.png"
-          alt="NeatTab"
+          alt="Puffin"
           className="w-[17px] h-[17px] shrink-0 select-none"
         />
-        <span className="text-[13px] font-semibold tracking-[-0.015em] text-ink truncate">
-          NeatTab
+        <span className="font-mono text-[13.5px] font-semibold tracking-[-0.02em] text-ink truncate">
+          Puffin
         </span>
       </span>
 

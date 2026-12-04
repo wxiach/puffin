@@ -6,7 +6,7 @@
 |---|---|
 | 隐私与权限 | 默认离线、不读浏览历史；新增外部接口须声明在 `public/manifest.json` 的 `optional_host_permissions` 中，且仅在用户开启后按需申请 |
 | 书签安全 | 批量修改或删除书签必须提供显式确认或预览，禁止静默改动 |
-| 界面与文案 | 保持 0px 直角设计，采用 Apple macOS HIG 的字号比例、按钮尺寸、系统蓝 `#007AFF` 与克制层次；基础控件复用 `src/components/ui/`，颜色使用 `globals.css` 语义变量并配合 `cn()`，辅助说明文字尽量精简 |
+| 界面与文案 | 保持 0px 直角设计，采用 Apple macOS HIG 的字号比例、按钮尺寸、海鹦暖橘 `#E05A2B`（深色 `#F27042`）品牌色与克制层次；基础控件复用 `src/components/ui/`，颜色使用 `globals.css` 语义变量并配合 `cn()`，辅助说明文字尽量精简 |
 
 ## 编码规范
 
@@ -35,4 +35,4 @@
 
 1. 同步更新 `package.json` 和 `public/manifest.json` 的 `version`。
 2. 运行 `pnpm run build` 与 `pnpm test` 确认全部通过。
-3. 提交改动并推送 `main` 与 `vX.Y.Z` tag，将 `dist/*` 打包为 `neattab-vX.Y.Z.zip` 上传至对应 GitHub Release。
+3. 提交改动并推送 `main` 与 `vX.Y.Z` tag，将 `dist/*` 打包为 `puffin-vX.Y.Z.zip` 上传至对应 GitHub Release。
