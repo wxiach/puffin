@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --canvas: #fbfbfd;
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --subtle: #f5f5f7;
+  --ico-bg: transparent;
+  --ico-bg-light: rgba(255, 255, 255, 0.92);
+  --ink: #1d1d1f;
+  --ink2: #6e6e73;
+  --ink3: #86868b;
+  --line: #e5e5ea;
+  --line2: #d1d1d6;
+  --line3: #aeaeb2;
+  --hover: rgba(0, 0, 0, 0.04);
+
+  --blue: #007aff;
+  --blue-hover: #0066d6;
+  --blue-soft: rgba(0, 122, 255, 0.1);
+  --blue-line: rgba(0, 122, 255, 0.36);
+
+  --amber: #c96a00;
+  --amber-soft: rgba(255, 149, 0, 0.12);
+  --amber-line: rgba(255, 149, 0, 0.32);
+
+  --emerald: #248a3d;
+  --emerald-soft: rgba(52, 199, 89, 0.12);
+  --emerald-line: rgba(52, 199, 89, 0.34);
+
+  --danger: #ff3b30;
+  --danger-hover: #d70015;
+  --danger-soft: rgba(255, 59, 48, 0.1);
+  --danger-line: rgba(255, 59, 48, 0.32);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --badge-shadow: none;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --canvas: #141416;
+  --bg: #161618;
+  --surface: #1c1c1e;
+  --subtle: #2c2c2e;
+  --ico-bg: transparent;
+  --ico-bg-light: rgba(245, 245, 247, 0.92);
+  --ink: #f5f5f7;
+  --ink2: #a1a1a6;
+  --ink3: #6e6e73;
+  --line: #2c2c2e;
+  --line2: #3a3a3c;
+  --line3: #48484a;
+  --hover: rgba(255, 255, 255, 0.06);
+
+  --blue: #0a84ff;
+  --blue-hover: #409cff;
+  --blue-soft: rgba(10, 132, 255, 0.18);
+  --blue-line: rgba(10, 132, 255, 0.45);
+
+  --amber: #ff9f0a;
+  --amber-soft: rgba(255, 159, 10, 0.16);
+  --amber-line: rgba(255, 159, 10, 0.34);
+
+  --emerald: #30d158;
+  --emerald-soft: rgba(48, 209, 88, 0.16);
+  --emerald-line: rgba(48, 209, 88, 0.34);
+
+  --danger: #ff453a;
+  --danger-hover: #ff6961;
+  --danger-soft: rgba(255, 69, 58, 0.16);
+  --danger-line: rgba(255, 69, 58, 0.34);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.36);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --badge-shadow: none;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-line3: var(--line3);
+  --color-hover: var(--hover);
+
+  --color-accent: var(--blue);
+  --color-accent-hover: var(--blue-hover);
+  --color-accent-soft: var(--blue-soft);
+  --color-accent-line: var(--blue-line);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-line: var(--amber-line);
+  --color-emerald: var(--emerald);
+  --color-emerald-soft: var(--emerald-soft);
+  --color-emerald-line: var(--emerald-line);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--line);
+  }
+
+  :root.theme-switching,
+  :root.theme-switching *,
+  :root.theme-switching *::before,
+  :root.theme-switching *::after {
+    transition: none !important;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scrollbar-color: var(--line3) transparent;
+  }
+}
