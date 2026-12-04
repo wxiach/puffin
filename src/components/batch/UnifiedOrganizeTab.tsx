@@ -35,7 +35,6 @@ import {
 import { findNode } from '@/lib/bookmarks';
 import { scanDuplicateBookmarks, type DuplicateGroup } from '@/lib/dedup';
 import { saveSnapshot } from '@/lib/snapshots';
-import { normalizeUrlForDedup } from '@/lib/urlRules';
 import type { AiConfig, BookmarkItem, FolderNode } from '@/lib/types';
 import { cn } from '@/lib/cn';
 
@@ -281,11 +280,11 @@ export function UnifiedOrganizeTab({
       const rootNode = findNode(treeRoot, rootId) || treeRoot?.children?.[0];
       if (rootNode) {
         const dupRes = scanDuplicateBookmarks(rootNode);
-        const scopeNormSet = new Set(activeScope.items.map((it) => normalizeUrlForDedup(it.url)));
+        const scopeIdSet = new Set(activeScope.items.map((it) => it.id));
         const filteredGroups =
           activeScope.id === '__all__'
             ? dupRes.groups
-            : dupRes.groups.filter((g) => scopeNormSet.has(normalizeUrlForDedup(g.url)));
+            : dupRes.groups.filter((g) => g.entries.some((e) => scopeIdSet.has(e.id)));
         foundDup = filteredGroups.length;
         for (const g of filteredGroups) {
           for (const entry of g.entries) {
@@ -351,10 +350,25 @@ export function UnifiedOrganizeTab({
         signal: ac.signal,
         onProgress: (done, total, batch) => {
           setStageText(`正在深度思考${actionLabel} ${done} / ${total}…`);
-          foundRename += batch.filter((b) => b.changed).length;
+          // 根目录书签视为书签栏快捷方式，自动分类始终不移出根目录（仅保留名称优化建议）
+          const normalizedBatch = batch.map((item) => {
+            if (item.originalFolderId === rootId && item.folderChanged) {
+              const titleOnlyChanged = item.titleChanged;
+              return {
+                ...item,
+                suggestedFolderId: item.originalFolderId,
+                suggestedFolderPath: item.originalFolderPath,
+                folderChanged: false,
+                changed: titleOnlyChanged,
+                reason: titleOnlyChanged ? item.reason : '快捷方式保留在根目录',
+              };
+            }
+            return item;
+          });
+          foundRename += normalizedBatch.filter((b) => b.changed).length;
           setRenameRows((prev) => [
             ...prev,
-            ...batch.map((item) => ({
+            ...normalizedBatch.map((item) => ({
               ...item,
               selected: item.changed,
               draftTitle: item.suggestedTitle,

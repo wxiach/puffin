@@ -52,7 +52,7 @@ function findExistingBookmarkByNormUrl(
   };
   walk(root, true);
 
-  return folderMatch || rootMatch;
+  return rootMatch || folderMatch;
 }
 
 function pickDefaultFolderId(

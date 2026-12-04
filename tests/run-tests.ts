@@ -190,38 +190,56 @@ assert.equal(cossNode?.id, '30');
 assert.equal(cossNode?.dateAdded, 333);
 console.log('PASS snapshots build, stats, rolling retention & lossless 3-level restore');
 
-// 3. Normalized URL deduplication scan & cleanup across root and multi-level folders
+// 3. Normalized URL deduplication scan & cleanup: root shortcut always wins over subfolder copies
 const dupSeedRoot: Node = {
   id: '1',
   title: '收藏夹栏',
   children: [
-    { id: 'r1', parentId: '1', title: 'Root Early', url: 'https://github.com/org/repo/', dateAdded: 100 },
+    // Root shortcut added LATER (dateAdded: 500) than folder copy (dateAdded: 100) -> STILL keeps root!
+    { id: 'r1', parentId: '1', title: 'Root Shortcut GitHub', url: 'https://github.com/org/repo/', dateAdded: 500 },
     {
       id: 'f1',
       parentId: '1',
       title: '开发',
       children: [
-        { id: 'b1', parentId: 'f1', title: 'Folder Late', url: 'http://www.github.com/org/repo?utm_source=x', dateAdded: 300 },
-        { id: 'b2', parentId: 'f1', title: 'SPA A', url: 'https://oa.corp.com/#/a', dateAdded: 100 },
-        { id: 'b3', parentId: 'f1', title: 'SPA B', url: 'https://oa.corp.com/#/b', dateAdded: 200 },
+        { id: 'b1', parentId: 'f1', title: 'Folder GitHub Early', url: 'http://www.github.com/org/repo?utm_source=x', dateAdded: 100 },
+        { id: 'b2', parentId: 'f1', title: 'Docs Early', url: 'https://docs.example.com/guide/', dateAdded: 120 },
+        { id: 'b3', parentId: 'f1', title: 'SPA A', url: 'https://oa.corp.com/#/a', dateAdded: 100 },
+        { id: 'b4', parentId: 'f1', title: 'SPA B', url: 'https://oa.corp.com/#/b', dateAdded: 200 },
+      ],
+    },
+    {
+      id: 'f2',
+      parentId: '1',
+      title: '收藏',
+      children: [
+        { id: 'b5', parentId: 'f2', title: 'Docs Late', url: 'http://docs.example.com/guide?spm=123', dateAdded: 400 },
       ],
     },
   ],
 };
 
 const scan1 = scanDuplicateBookmarks(dupSeedRoot);
-assert.equal(scan1.groupCount, 1);
-assert.equal(scan1.extraCount, 1);
-assert.equal(scan1.groups[0].defaultKeepId, 'r1');
-assert.equal(scan1.groups[0].entries.map((e) => e.id).join(','), 'r1,b1');
+assert.equal(scan1.groupCount, 2);
+assert.equal(scan1.extraCount, 2);
+const githubGroup = scan1.groups.find((g) => g.host === 'github.com');
+const docsGroup = scan1.groups.find((g) => g.host === 'docs.example.com');
+assert.ok(githubGroup);
+assert.ok(docsGroup);
+// Root shortcut must be kept even when folder entry has earlier dateAdded
+assert.equal(githubGroup.defaultKeepId, 'r1');
+assert.equal(githubGroup.entries.map((e) => e.id).join(','), 'r1,b1');
+// Two subfolder duplicates keep earlier dateAdded
+assert.equal(docsGroup.defaultKeepId, 'b2');
+assert.equal(docsGroup.entries.map((e) => e.id).join(','), 'b2,b5');
 
 const dupMock = createMockChrome(dupSeedRoot);
 (globalThis as unknown as { chrome: unknown }).chrome = dupMock.api;
-const cleanRes = await applyDuplicateCleanup(['b1']);
-assert.equal(cleanRes.deleted, 1);
-assert.deepEqual(cleanRes.deletedIds, ['b1']);
+const cleanRes = await applyDuplicateCleanup(['b1', 'b5']);
+assert.equal(cleanRes.deleted, 2);
+assert.deepEqual(cleanRes.deletedIds, ['b1', 'b5']);
 assert.equal(scanDuplicateBookmarks(dupMock.getRoot()).groupCount, 0);
-console.log('PASS normalized dedup scan & cleanup across root and subfolders');
+console.log('PASS normalized dedup scan & cleanup prioritizing root shortcuts over subfolder copies');
 
 // 4. Dark-mode favicon pixel tone classification
 const makePixels = (entries: Array<[number, number, number, number]>) =>
