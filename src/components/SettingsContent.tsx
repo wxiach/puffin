@@ -242,7 +242,7 @@ export function SettingsContent({
               <div className="flex items-center gap-2 text-[13px] text-ink">
                 <span className="font-mono font-semibold tracking-[-0.02em]">Puffin</span>
                 <span className="px-1.5 py-0.5 border border-line bg-subtle font-mono text-xs text-ink2">
-                  v{version}
+                  {version}
                 </span>
               </div>
             </div>

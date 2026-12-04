@@ -110,7 +110,7 @@ function formatShortDate(ts: number): string {
 
 function AffectedBookmarkList({ items, emptyText }: { items: BookmarkItem[]; emptyText?: string }) {
   if (items.length === 0) {
-    return emptyText ? <div className="text-[11.5px] text-ink3">{emptyText}</div> : null;
+    return emptyText ? <div className="text-xs text-ink3">{emptyText}</div> : null;
   }
   const preview = items.slice(0, 6);
   const rest = items.length - preview.length;
@@ -119,14 +119,14 @@ function AffectedBookmarkList({ items, emptyText }: { items: BookmarkItem[]; emp
     <div className="mt-2 pl-3 border-l-2 border-line2 space-y-1">
       {preview.map((it) => (
         <div key={it.id} className="flex items-center gap-2 min-w-0 text-xs">
-          <Favicon url={it.url} fallbackText={it.title} className="w-4 h-4 p-0 text-[9px] shrink-0" />
+          <Favicon url={it.url} fallbackText={it.title} className="w-4 h-4 p-0 text-[10px] shrink-0" />
           <span className="text-ink2 truncate">{it.title}</span>
-          <span className="text-[11px] font-mono text-ink3 truncate shrink-0 max-w-[140px]">
+          <span className="text-xs font-mono text-ink3 truncate shrink-0 max-w-[140px]">
             {it.host}
           </span>
         </div>
       ))}
-      {rest > 0 && <div className="text-[11px] text-ink3">其余 {rest} 条书签将一并移入…</div>}
+      {rest > 0 && <div className="text-xs text-ink3">其余 {rest} 条书签将一并移入…</div>}
     </div>
   );
 }
@@ -620,7 +620,7 @@ export function UnifiedOrganizeTab({
                       </span>
                     )}
 
-                    <span className="text-[11.5px] text-ink3 ml-auto">{row.reason}</span>
+                    <span className="text-xs text-ink3 ml-auto">{row.reason}</span>
                   </div>
 
                   {row.type === 'merge' && (
@@ -701,7 +701,7 @@ export function UnifiedOrganizeTab({
                       {row.originalTitle}
                     </div>
                     <div
-                      className={cn('text-[11px] truncate text-ink3', folderMod && 'line-through')}
+                      className={cn('text-xs truncate text-ink3', folderMod && 'line-through')}
                       title={row.originalFolderPath}
                     >
                       {row.originalFolderPath}
@@ -804,7 +804,7 @@ export function UnifiedOrganizeTab({
                             prev.map((x) => (x.id === row.id ? { ...x, editingFolder: true } : x)),
                           )
                         }
-                        className="inline-flex items-center gap-1.5 text-[11.5px] text-ink3 hover:text-ink cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs text-ink3 hover:text-ink cursor-pointer"
                       >
                         <span>目录不变</span>
                         <Pencil className="w-3 h-3 opacity-60" />
@@ -867,10 +867,10 @@ export function UnifiedOrganizeTab({
                 fallbackText={st.group.entries[0]?.title || st.group.host}
                 className="w-5 h-5 p-0.5 text-[10px]"
               />
-              <span className="text-[12.5px] font-medium text-ink truncate">
+              <span className="text-[13px] font-medium text-ink truncate">
                 {st.group.entries[0]?.title || st.group.host}
               </span>
-              <span className="text-[11px] font-mono text-ink3 truncate">{st.group.host}</span>
+              <span className="text-xs font-mono text-ink3 truncate">{st.group.host}</span>
             </div>
 
             <div className="space-y-1 pl-7">
@@ -903,7 +903,7 @@ export function UnifiedOrganizeTab({
                         · {entry.title}
                       </span>
                       {entry.dateAdded > 0 && (
-                        <span className="text-[11px] font-mono text-ink3 shrink-0 tabular-nums">
+                        <span className="text-xs font-mono text-ink3 shrink-0 tabular-nums">
                           {formatShortDate(entry.dateAdded)}
                         </span>
                       )}
@@ -916,7 +916,7 @@ export function UnifiedOrganizeTab({
                             type="button"
                             disabled={phase === 'applying'}
                             onClick={() => handleSetDupKeep(st.group.key, entry.id)}
-                            className="px-1.5 py-0.5 text-[11px] text-ink3 hover:text-ink hover:bg-hover cursor-pointer"
+                            className="px-1.5 py-0.5 text-xs text-ink3 hover:text-ink hover:bg-hover cursor-pointer"
                           >
                             改为保留
                           </button>

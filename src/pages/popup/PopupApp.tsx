@@ -22,7 +22,7 @@ import {
   normalizeUrlForDedup,
   parseUrl,
 } from '@/lib/urlRules';
-import { applyTheme, DEFAULTS, loadPrefs, savePrefs } from '@/lib/storage';
+import { applyTheme, DEFAULTS, loadPrefs, savePrefs, systemDarkMq } from '@/lib/storage';
 import type { FlatFolder, PageKind, Prefs, UrlInfo } from '@/lib/types';
 
 function findExistingBookmarkByNormUrl(
@@ -442,15 +442,85 @@ export function PopupApp() {
   };
 
   useEffect(() => {
+    const onMq = () => applyTheme(prefs.theme);
+    systemDarkMq?.addEventListener('change', onMq);
+    return () => systemDarkMq?.removeEventListener('change', onMq);
+  }, [prefs.theme]);
+
+  const handleBackFromManage = useCallback(async () => {
+    setView('bookmark');
+    if (!tab || !urlInfo?.ok) return;
+
+    try {
+      const [treeRoot] = await chrome.bookmarks.getTree();
+      const root = findNode(treeRoot, prefs.rootId) || treeRoot?.children?.[0] || null;
+      if (!root) return;
+
+      const folderList = buildFolders(root);
+      const folderMap = new Map(folderList.map((f) => [f.id, f]));
+      const readingFolder = findReadingFolder(folderList);
+      const hitExisting = findExistingBookmarkByNormUrl(root, urlInfo.cleanUrl || tab.url!);
+      const pageOrigTitle = (tab.title || '').trim() || urlInfo.host;
+
+      setRootNode(root);
+      setFolders(folderList);
+      setExisting(hitExisting);
+      setRawTitle(pageOrigTitle);
+
+      if (hitExisting) {
+        const curF = hitExisting.parentId ? folderMap.get(hitExisting.parentId) : undefined;
+        const curId = curF ? curF.id : root.id;
+        if (!userTouchedTitleRef.current) {
+          setTitle((hitExisting.title || pageOrigTitle).trim());
+        }
+        setSelectedFolder(curId);
+        setCandidateFolders(
+          buildCandidateFolders(folderList, [curId, prefs.lastFolderId, readingFolder?.id]),
+        );
+        return;
+      }
+
+      const defaultFolderId = pickDefaultFolderId(folderList, pageKind, root.id, prefs.lastFolderId);
+      const keptFolderId =
+        selectedFolder && folderMap.has(selectedFolder) ? selectedFolder : defaultFolderId;
+      setSelectedFolder(keptFolderId);
+      setCandidateFolders(
+        buildCandidateFolders(folderList, [keptFolderId, prefs.lastFolderId, readingFolder?.id]),
+      );
+
+      // 若用户在设置页刚配好 API Key，返回后自动补跑一次 AI 推荐
+      if (aiStatus === 'idle' && isAiReady(prefs.ai)) {
+        runAiSuggestion(
+          {
+            ai: prefs.ai,
+            tabId: tab.id,
+            url: urlInfo.cleanUrl,
+            origTitle: pageOrigTitle,
+            kind: pageKind,
+            folderList,
+            fallbackFolderId: keptFolderId,
+            lastFolderId: prefs.lastFolderId,
+            existingBookmark: null,
+          },
+          false,
+        );
+      }
+    } catch {
+      /* 忽略受限环境 */
+    }
+  }, [tab, urlInfo, prefs, pageKind, selectedFolder, aiStatus, runAiSuggestion]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (view === 'manage') {
-          setView('bookmark');
+          void handleBackFromManage();
           return;
         }
         window.close();
       } else if (e.key === 'Enter' && view === 'bookmark' && !notice) {
-        if ((e.target as HTMLElement)?.tagName === 'BUTTON') return;
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
         e.preventDefault();
         handleSave();
       }
@@ -465,7 +535,7 @@ export function PopupApp() {
         prefs={prefs}
         onPatchPrefs={handlePatchPrefs}
         initialTab={manageTab}
-        onBack={() => setView('bookmark')}
+        onBack={() => void handleBackFromManage()}
         className="w-[740px] h-[540px]"
       />
     );

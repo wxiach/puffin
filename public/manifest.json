@@ -11,9 +11,6 @@
     "page": "options.html",
     "open_in_tab": false
   },
-  "background": {
-    "service_worker": "sw.js"
-  },
   "action": {
     "default_title": "Puffin — 智能收藏",
     "default_popup": "popup.html",

@@ -9,6 +9,8 @@
       root.dataset.theme = t;
     } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       root.dataset.theme = 'dark';
+    } else {
+      root.dataset.theme = 'light';
     }
     // 清理旧版本遗留的自定义字体缓存，确保统一使用默认系统字体栈
     localStorage.removeItem('nav_font');

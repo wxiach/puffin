@@ -31,7 +31,8 @@ export function resolveTheme(mode: ThemeMode | string): 'light' | 'dark' {
 }
 
 export function applyTheme(mode: ThemeMode | string): 'light' | 'dark' {
-  const next = resolveTheme(mode);
+  const storedMode: ThemeMode = mode === 'light' || mode === 'dark' ? mode : 'auto';
+  const next = resolveTheme(storedMode);
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
     if (root.dataset.theme !== next) {
@@ -42,7 +43,8 @@ export function applyTheme(mode: ThemeMode | string): 'light' | 'dark' {
     }
   }
   try {
-    localStorage.setItem('nav_theme', next);
+    // 存储用户设置的原始模式，避免「跟随系统」在切换系统深浅色后首帧闪旧缓存
+    localStorage.setItem('nav_theme', storedMode);
   } catch {
     /* 忽略受限环境 */
   }
