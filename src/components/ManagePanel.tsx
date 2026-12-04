@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, History, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SettingsContent } from '@/components/SettingsContent';
-import { ThemeMenu } from '@/components/ThemeMenu';
 import { UnifiedOrganizeTab } from '@/components/batch/UnifiedOrganizeTab';
 import { SnapshotsTab } from '@/components/batch/SnapshotsTab';
 import {
@@ -21,10 +20,14 @@ import { cn } from '@/lib/cn';
 
 export type ManageTab = 'settings' | 'organize' | 'snapshots';
 
-const NAV_ITEMS: ReadonlyArray<{ id: ManageTab; label: string }> = [
-  { id: 'settings', label: '通用设置' },
-  { id: 'organize', label: '智能整理' },
-  { id: 'snapshots', label: '备份快照' },
+const NAV_ITEMS: ReadonlyArray<{
+  id: ManageTab;
+  label: string;
+  Icon: typeof SlidersHorizontal;
+}> = [
+  { id: 'settings', label: '通用设置', Icon: SlidersHorizontal },
+  { id: 'organize', label: '智能整理', Icon: Sparkles },
+  { id: 'snapshots', label: '备份快照', Icon: History },
 ];
 
 const EMPTY_TREE: BuiltRoot = {
@@ -135,7 +138,8 @@ export function ManagePanel({
 
   return (
     <div className={cn('flex flex-col bg-surface text-ink overflow-hidden', className)}>
-      <header className="flex-none h-[44px] px-4 border-b border-line bg-subtle/85 flex items-center justify-between gap-2">
+      {/* 窗口顶栏：与收藏弹窗统一的浅灰标题栏 */}
+      <header className="flex-none h-[42px] px-4 border-b border-line bg-subtle/85 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {onBack ? (
             <>
@@ -159,41 +163,48 @@ export function ManagePanel({
           <span className="text-[13px] font-semibold tracking-[-0.015em] text-ink">NeatTab</span>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          {toastMsg && <span className="text-xs text-accent truncate max-w-[260px]">{toastMsg}</span>}
-          <ThemeMenu value={prefs.theme} onChange={(theme) => handlePatch({ theme }, '')} />
+        <div className="flex items-center gap-2 shrink-0">
+          {toastMsg && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-accent truncate max-w-[280px]">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{toastMsg}</span>
+            </span>
+          )}
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)]">
+      <div className="flex-1 min-h-0 grid grid-cols-[148px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)]">
+        {/* 左侧导航栏 */}
         <nav
           role="tablist"
           aria-label="设置与整理导航"
-          className="flex flex-col max-sm:flex-row max-sm:overflow-x-auto gap-1 p-2 bg-subtle/45 border-r max-sm:border-r-0 max-sm:border-b border-line"
+          className="flex flex-col max-sm:flex-row max-sm:overflow-x-auto gap-1 p-2.5 bg-subtle/45 border-r max-sm:border-r-0 max-sm:border-b border-line"
         >
-          {NAV_ITEMS.map((item) => {
-            const active = tab === item.id;
+          {NAV_ITEMS.map(({ id, label, Icon }) => {
+            const active = tab === id;
             return (
               <button
-                key={item.id}
+                key={id}
                 type="button"
                 role="tab"
                 aria-selected={active}
                 disabled={busy}
-                onClick={() => setTab(item.id)}
+                onClick={() => setTab(id)}
                 className={cn(
-                  'w-full max-sm:w-auto shrink-0 h-[32px] px-2.5 text-left text-[13px] font-sans cursor-pointer transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent-line focus-visible:outline-offset-[-2px]',
+                  'w-full max-sm:w-auto shrink-0 inline-flex items-center gap-2 h-[32px] px-2.5 border text-left text-[13px] tracking-[-0.01em] font-sans cursor-pointer transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent-line focus-visible:outline-offset-[-2px]',
                   active
-                    ? 'bg-accent-soft text-accent font-medium'
-                    : 'bg-transparent text-ink2 font-medium hover:bg-hover hover:text-ink',
+                    ? 'border-accent-line bg-accent-soft text-accent font-medium'
+                    : 'border-transparent bg-transparent text-ink2 font-medium hover:bg-hover hover:text-ink',
                 )}
               >
-                {item.label}
+                <Icon className={cn('w-3.5 h-3.5 shrink-0', active ? 'text-accent' : 'text-ink3')} />
+                <span>{label}</span>
               </button>
             );
           })}
         </nav>
 
+        {/* 右侧主内容区 */}
         <main className="min-w-0 min-h-0 flex flex-col bg-surface">
           {tab === 'organize' ? (
             <UnifiedOrganizeTab
@@ -227,10 +238,10 @@ export function ManagePanel({
             <>
               <SettingsContent prefs={prefs} onPatch={handlePatch} />
               <div className="flex-none flex items-center justify-between gap-3 px-5 py-2.5 border-t border-line bg-surface">
-                <Button variant="link" onClick={handleReset}>
+                <Button variant="link" onClick={handleReset} className="text-xs">
                   恢复默认设置
                 </Button>
-                <span className="text-xs text-ink3">改动即时生效</span>
+                <span className="text-xs text-ink3">所有改动自动保存</span>
               </div>
             </>
           )}

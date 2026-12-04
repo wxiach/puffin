@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Folder,
   FolderPlus,
@@ -934,33 +935,49 @@ export function UnifiedOrganizeTab({
   };
 
   if (phase === 'idle') {
+    const organizeOptions = [
+      {
+        id: 'rename',
+        label: '优化名称',
+        desc: '精简冗余标题',
+        checked: optRename,
+        disabled: false,
+        onToggle: () => setOptRename((v) => !v),
+      },
+      {
+        id: 'category',
+        label: '调整分类',
+        desc: '归入合适分组',
+        checked: optCategory,
+        disabled: false,
+        onToggle: () => setOptCategory((v) => !v),
+      },
+      {
+        id: 'audit',
+        label: '整理目录',
+        desc: activeScope?.id === '__all__' ? '合并拆分结构' : '仅全部书签可用',
+        checked: optAudit && activeScope?.id === '__all__',
+        disabled: activeScope?.id !== '__all__',
+        onToggle: () => setOptAudit((v) => !v),
+      },
+    ];
+
     return (
       <>
-        <div className="flex-none flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-surface border-b border-line">
-          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-            <div className="w-[216px] max-sm:flex-1 shrink-0">
-              <NativeSelect
-                aria-label="选择整理范围"
-                value={scopeId}
-                onChange={(e) => setScopeId(e.target.value)}
-              >
-                {scopes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-
-            {!aiReady && (
-              <button
-                type="button"
-                onClick={onOpenAiSettings}
-                className="text-xs text-ink2 underline underline-offset-4 decoration-line3 hover:text-ink cursor-pointer"
-              >
-                未配置 API Key · 去设置
-              </button>
-            )}
+        <div className="flex-none flex flex-wrap items-center justify-between gap-2.5 px-5 py-2.5 bg-surface border-b border-line">
+          <div className="w-[216px] max-sm:flex-1 shrink-0">
+            <NativeSelect
+              aria-label="选择整理范围"
+              value={scopeId}
+              onChange={(e) => setScopeId(e.target.value)}
+              className="h-[30px]"
+            >
+              {scopes.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
 
           <Button disabled={!canStart} onClick={handleStart}>
@@ -969,44 +986,77 @@ export function UnifiedOrganizeTab({
           </Button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin]">
-          <div className="h-full flex flex-col items-center justify-center p-8 text-center gap-2">
-            <Sparkles className="w-5 h-5 text-ink2 mb-1" />
-            <p className="m-0 text-[13.5px] font-medium text-ink">
-              一次性整理书签命名与归类、目录结构与重复项
-            </p>
-            <p className="m-0 max-w-[440px] text-xs leading-relaxed text-ink3">
-              {aiReady
-                ? '已开启深度思考，支持浏览器原生多级目录与规范化去重；核对后再写入，执行前自动保存备份快照。'
-                : '未配置 API Key 时可进行本地规范化重复书签扫描；配置后启用 AI 深度整理。'}
-            </p>
-            {aiReady && (
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-5 text-xs text-ink2">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                  <Checkbox checked={optRename} onCheckedChange={setOptRename} />
-                  <span>优化名称</span>
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                  <Checkbox checked={optCategory} onCheckedChange={setOptCategory} />
-                  <span>调整分类</span>
-                </label>
-                <label
-                  className={cn(
-                    'inline-flex items-center gap-1.5 select-none',
-                    activeScope?.id === '__all__' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed',
-                  )}
-                  title={activeScope?.id === '__all__' ? undefined : '选择「全部书签」时启用目录结构整理'}
-                >
-                  <Checkbox
-                    checked={optAudit && activeScope?.id === '__all__'}
-                    disabled={activeScope?.id !== '__all__'}
-                    onCheckedChange={setOptAudit}
-                  />
-                  <span>整理目录</span>
-                </label>
+        <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-subtle/35 dark:bg-background p-5">
+          <div className="border border-line bg-surface p-5 space-y-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-accent shrink-0" />
+                <h2 className="m-0 text-sm font-semibold text-ink">一键深度整理收藏夹</h2>
+              </div>
+              <p className="m-0 text-xs leading-relaxed text-ink2">
+                {aiReady
+                  ? '支持多级目录重组、书签命名归类与规范化去重，预览确认后再写入并自动备份快照。'
+                  : '未配置 API Key 时可执行本地规范化去重扫描；配置后自动解锁 AI 深度整理。'}
+              </p>
+            </div>
+
+            {aiReady ? (
+              <div className="space-y-2.5 pt-3.5 border-t border-line">
+                <div className="text-xs font-medium text-ink2">整理维度</div>
+                <div className="grid grid-cols-3 max-sm:grid-cols-1 gap-2.5">
+                  {organizeOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={opt.disabled}
+                      onClick={opt.onToggle}
+                      className={cn(
+                        'flex flex-col gap-1.5 p-3 border text-left transition-[background-color,border-color,transform] duration-120 cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100',
+                        opt.checked
+                          ? 'border-accent-line bg-accent-soft/60'
+                          : 'border-line2 bg-surface hover:bg-hover hover:border-line3',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span
+                          className={cn(
+                            'text-[13px] font-medium leading-none',
+                            opt.checked ? 'text-accent' : 'text-ink',
+                          )}
+                        >
+                          {opt.label}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'inline-flex items-center justify-center w-4 h-4 border shrink-0 transition-colors',
+                            opt.checked
+                              ? 'border-accent bg-accent text-white'
+                              : 'border-line2 bg-surface',
+                          )}
+                        >
+                          {opt.checked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                        </span>
+                      </div>
+                      <span className="text-xs text-ink3 leading-snug">{opt.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border border-line bg-subtle/60">
+                <span className="text-xs text-ink2">配置 DeepSeek API Key 即可解锁 AI 命名与目录整理</span>
+                <Button variant="outline" size="sm" onClick={onOpenAiSettings} className="shrink-0">
+                  前往配置
+                </Button>
               </div>
             )}
-            {errorMsg && <Badge variant="danger" className="mt-2">{errorMsg}</Badge>}
+
+            {errorMsg && (
+              <div>
+                <Badge variant="danger">{errorMsg}</Badge>
+              </div>
+            )}
           </div>
         </div>
       </>
@@ -1016,9 +1066,10 @@ export function UnifiedOrganizeTab({
   return (
     <>
       <div className="flex-none flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-line bg-surface text-xs">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <Button
             variant="outline"
+            size="sm"
             disabled={busy}
             onClick={() => {
               setPhase('idle');
@@ -1029,9 +1080,11 @@ export function UnifiedOrganizeTab({
             返回
           </Button>
 
-          <span aria-hidden="true" className="w-px h-3.5 bg-line2" />
-
-          <div className="flex items-center gap-0.5">
+          <div
+            role="tablist"
+            aria-label="整理结果分类"
+            className="inline-flex items-center p-[2px] bg-black/[0.06] dark:bg-white/[0.09] leading-none"
+          >
             {(
               [
                 { id: 'bookmarks', label: '书签优化', sel: existingCounts.renameSelected, total: existingCounts.renameChanged },
@@ -1044,18 +1097,20 @@ export function UnifiedOrganizeTab({
                 <button
                   key={item.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setActiveCat(item.id)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 h-8 px-2.5 border text-[12.5px] cursor-pointer transition-colors',
+                    'inline-flex items-center gap-1.5 h-6 px-2.5 text-xs cursor-pointer transition-[background-color,color,box-shadow] duration-120',
                     active
-                      ? 'border-line bg-hover text-ink font-semibold'
-                      : 'border-transparent text-ink2 hover:bg-hover/60 hover:text-ink',
+                      ? 'bg-surface text-ink font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+                      : 'text-ink2 hover:text-ink',
                   )}
                 >
                   <span>{item.label}</span>
                   <span
                     className={cn(
-                      'font-mono tabular-nums text-[11px]',
+                      'font-mono tabular-nums text-[11.5px]',
                       item.total > 0 ? 'text-accent' : 'text-ink3',
                     )}
                   >

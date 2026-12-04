@@ -109,9 +109,9 @@ export function SnapshotsTab({
   return (
     <>
       <div className="flex-none flex flex-wrap items-center justify-between gap-2.5 px-5 py-2.5 bg-surface border-b border-line">
-        <span className="text-xs text-ink3">智能整理或恢复前自动留档，本地保留最近 10 份</span>
+        <span className="text-xs text-ink2">智能整理或恢复前自动留档，本地最多保留 10 份</span>
 
-        <Button variant="outline" disabled={busy} onClick={handleSaveNow}>
+        <Button disabled={busy} onClick={handleSaveNow}>
           {workingId === '__save__' ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
@@ -122,25 +122,25 @@ export function SnapshotsTab({
       </div>
 
       {errorMsg && (
-        <div className="px-6 py-2 border-b border-line bg-surface">
+        <div className="px-5 py-2 border-b border-line bg-surface">
           <Badge variant="danger">{errorMsg}</Badge>
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin]">
+      <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-subtle/35 dark:bg-background p-5">
         {loading ? (
           <div className="h-full flex items-center justify-center gap-2 text-xs text-ink3">
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin text-accent" />
             <span>正在加载…</span>
           </div>
         ) : snapshots.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center p-8 text-center gap-2">
-            <History className="w-6 h-6 text-ink3 mb-1" />
-            <p className="m-0 text-[13.5px] font-medium text-ink">暂无备份快照</p>
+          <div className="border border-line bg-surface p-8 flex flex-col items-center justify-center text-center gap-2">
+            <History className="w-6 h-6 text-ink3 mb-0.5" />
+            <p className="m-0 text-sm font-medium text-ink">暂无备份快照</p>
             <p className="m-0 text-xs text-ink3">执行智能整理前会自动留档，也可点击右上角手动保存。</p>
           </div>
         ) : (
-          <div className="divide-y divide-line">
+          <div className="border border-line bg-surface divide-y divide-line">
             {snapshots.map((snap) => {
               const isRestoring = workingId === snap.id;
               const isConfirming = confirmId === snap.id;
@@ -148,9 +148,9 @@ export function SnapshotsTab({
               return (
                 <div
                   key={snap.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-hover/50"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-hover/40 transition-colors"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="text-[13px] font-medium text-ink">{snap.reason}</span>
                       <span className="text-xs font-mono text-ink3 tabular-nums">
@@ -167,7 +167,7 @@ export function SnapshotsTab({
                       <>
                         <Button
                           variant="danger"
-                          size="xs"
+                          size="sm"
                           disabled={busy}
                           onClick={() => handleRestore(snap)}
                         >
@@ -175,7 +175,7 @@ export function SnapshotsTab({
                         </Button>
                         <Button
                           variant="outline"
-                          size="xs"
+                          size="sm"
                           disabled={busy}
                           onClick={() => setConfirmId('')}
                         >
@@ -186,7 +186,7 @@ export function SnapshotsTab({
                       <>
                         <Button
                           variant="outline"
-                          size="xs"
+                          size="sm"
                           disabled={busy}
                           onClick={() => setConfirmId(snap.id)}
                         >
@@ -202,7 +202,7 @@ export function SnapshotsTab({
                           title="删除该快照"
                           disabled={busy}
                           onClick={() => handleDelete(snap.id)}
-                          className="inline-flex items-center justify-center w-7 h-7 text-ink3 hover:bg-danger-soft hover:text-danger cursor-pointer"
+                          className="inline-flex items-center justify-center w-7 h-7 text-ink3 hover:bg-danger-soft hover:text-danger cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2, Monitor, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
-import { DEEPSEEK_MODELS, requestDeepSeekPermission, testDeepSeekConnection } from '@/lib/ai';
+import { DEEPSEEK_MODELS, isAiReady, requestDeepSeekPermission, testDeepSeekConnection } from '@/lib/ai';
 import { getExtensionVersion } from '@/lib/storage';
-import type { AiConfig, Prefs } from '@/lib/types';
+import { cn } from '@/lib/cn';
+import type { AiConfig, Prefs, ThemeMode } from '@/lib/types';
+
+const THEME_OPTIONS: ReadonlyArray<{
+  value: ThemeMode;
+  label: string;
+  Icon: typeof Sun;
+}> = [
+  { value: 'auto', label: '跟随系统', Icon: Monitor },
+  { value: 'light', label: '浅色', Icon: Sun },
+  { value: 'dark', label: '深色', Icon: Moon },
+];
 
 export function SettingsContent({
   prefs,
@@ -77,18 +88,29 @@ export function SettingsContent({
   };
 
   const version = getExtensionVersion();
-  const rowCls = 'grid grid-cols-[84px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 py-2.5';
-  const labelCls = 'pt-1.5 max-sm:pt-0 text-[12.5px] font-medium text-ink2';
-  const labelTextCls = 'pt-0.5 max-sm:pt-0 text-[12.5px] font-medium text-ink2';
+  const aiActive = isAiReady(prefs.ai);
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-surface">
-      <div className="divide-y divide-line">
-        <div className="px-5 py-3">
-          <section className={rowCls}>
-            <div className={labelCls}>API Key</div>
-            <div className="min-w-0 max-w-[420px]">
-              <div className="flex items-center gap-1.5">
+    <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-subtle/35 dark:bg-background p-5 space-y-5">
+      {/* 分组一：AI 服务 */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="m-0 text-xs font-medium text-ink2">AI 服务</h2>
+          <Badge variant={aiActive ? 'success' : 'muted'}>
+            {aiActive && <Check className="w-3 h-3 stroke-[2.4]" />}
+            {aiActive ? '已启用' : '未配置'}
+          </Badge>
+        </div>
+
+        <div className="border border-line bg-surface divide-y divide-line">
+          <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3.5">
+            <div className="space-y-0.5 pt-0.5">
+              <div className="text-[13px] font-medium text-ink">API Key</div>
+              <div className="text-xs text-ink3">仅存本机，清空即停用</div>
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <div className="flex items-center gap-2">
                 <div className="relative flex-1 min-w-0">
                   <Input
                     type={showKey ? 'text' : 'password'}
@@ -101,7 +123,7 @@ export function SettingsContent({
                     placeholder="DeepSeek API Key（sk-...）"
                     autoComplete="off"
                     spellCheck={false}
-                    className="font-mono text-xs pr-9"
+                    className="h-8 font-mono text-xs pr-9"
                   />
                   <button
                     type="button"
@@ -112,13 +134,19 @@ export function SettingsContent({
                     {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-                <Button variant="outline" size="default" disabled={testing} onClick={handleTestAi}>
+                <Button
+                  variant="outline"
+                  disabled={testing}
+                  onClick={handleTestAi}
+                  className="h-8 shrink-0"
+                >
                   {testing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   测试连接
                 </Button>
               </div>
+
               {testResult && (
-                <div className="mt-2">
+                <div>
                   <Badge
                     variant={testResult.ok ? 'success' : 'danger'}
                     className="h-auto py-1 leading-snug whitespace-normal break-words max-w-full"
@@ -127,19 +155,21 @@ export function SettingsContent({
                   </Badge>
                 </div>
               )}
-              <p className="mt-2 text-xs leading-relaxed text-ink3">
-                填写后自动启用 AI，清空即关闭；仅存于本机。
-              </p>
             </div>
-          </section>
+          </div>
 
-          <section className={rowCls}>
-            <div className={labelCls}>模型</div>
-            <div className="min-w-0 max-w-[340px]">
+          <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3.5 items-center">
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-medium text-ink">对话模型</div>
+              <div className="text-xs text-ink3">批量整理自动深度思考</div>
+            </div>
+
+            <div className="min-w-0 max-w-[260px]">
               <NativeSelect
                 aria-label="AI 模型"
                 value={prefs.ai.model}
                 onChange={(e) => updateAi({ model: e.target.value })}
+                className="h-8"
               >
                 {DEEPSEEK_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -148,28 +178,77 @@ export function SettingsContent({
                 ))}
               </NativeSelect>
             </div>
-          </section>
+          </div>
         </div>
+      </section>
 
-        <div className="px-5 py-3">
-          <section className={rowCls}>
-            <div className={labelTextCls}>隐私</div>
-            <p className="m-0 text-[12.5px] leading-relaxed text-ink2">
-              默认离线运行，不读浏览历史；仅启用 AI 时请求对应接口。
+      {/* 分组二：外观 */}
+      <section className="space-y-2">
+        <h2 className="m-0 text-xs font-medium text-ink2">外观</h2>
+
+        <div className="border border-line bg-surface">
+          <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3.5 items-center">
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-medium text-ink">界面主题</div>
+              <div className="text-xs text-ink3">弹窗与设置同步生效</div>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label="界面主题"
+              className="inline-flex items-center w-fit p-[2px] bg-black/[0.06] dark:bg-white/[0.09] leading-none"
+            >
+              {THEME_OPTIONS.map(({ value, label, Icon }) => {
+                const active = prefs.theme === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onPatch({ theme: value }, `已切换为${label}主题`)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 h-[26px] px-3 text-[12.5px] cursor-pointer transition-[background-color,color,box-shadow] duration-120',
+                      active
+                        ? 'bg-surface text-ink font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+                        : 'text-ink2 hover:text-ink',
+                    )}
+                  >
+                    <Icon className={cn('w-3.5 h-3.5 shrink-0', active ? 'text-accent' : 'text-ink3')} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 分组三：关于与隐私 */}
+      <section className="space-y-2">
+        <h2 className="m-0 text-xs font-medium text-ink2">关于与隐私</h2>
+
+        <div className="border border-line bg-surface divide-y divide-line">
+          <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3 items-baseline">
+            <div className="text-[13px] font-medium text-ink">隐私保护</div>
+            <p className="m-0 text-[13px] leading-relaxed text-ink2">
+              默认离线运行，不读取浏览历史；仅在配置 API Key 后请求对应接口。
             </p>
-          </section>
+          </div>
 
           {version && (
-            <section className={rowCls}>
-              <div className={labelTextCls}>版本</div>
-              <div className="min-w-0 flex items-center gap-2 text-[13px] text-ink">
-                <span>NeatTab</span>
-                <span className="font-mono text-ink2">{version}</span>
+            <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3 items-center">
+              <div className="text-[13px] font-medium text-ink">当前版本</div>
+              <div className="flex items-center gap-2 text-[13px] text-ink">
+                <span className="font-medium">NeatTab</span>
+                <span className="px-1.5 py-0.5 border border-line bg-subtle font-mono text-xs text-ink2">
+                  v{version}
+                </span>
               </div>
-            </section>
+            </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
