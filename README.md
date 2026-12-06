@@ -1,6 +1,6 @@
 # Puffin — 智能书签收藏与整理
 
-![Version](https://img.shields.io/github/package-json/v/wxiach/neattab?style=flat-square&label=version&color=1d1d1f)
+![Version](https://img.shields.io/github/package-json/v/wxiach/puffin?style=flat-square&label=version&color=1d1d1f)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-e05a2b?style=flat-square)
 ![Browser](https://img.shields.io/badge/Browser-Edge%20%7C%20Chrome-0078d4?style=flat-square)
 ![Offline First](https://img.shields.io/badge/Privacy-Offline%20First-248a3d?style=flat-square)
@@ -29,7 +29,7 @@
 
 ## 安装与更新
 
-1. 前往 [Releases](https://github.com/wxiach/neattab/releases) 下载最新压缩包并解压。
+1. 前往 [Releases](https://github.com/wxiach/puffin/releases) 下载最新压缩包并解压。
 2. 打开 `edge://extensions`（Chrome 为 `chrome://extensions`），开启 **开发人员模式**。
 3. 点击 **加载解压缩的扩展**，选择解压后的目录。
 

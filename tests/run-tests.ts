@@ -12,9 +12,11 @@ import {
 } from '../src/lib/batchApply.ts';
 import { classifyIconPixels } from '../src/lib/iconTone.ts';
 import {
+  SNAPSHOTS_STORAGE_KEY,
   appendSnapshotList,
   buildSnapshotData,
   countSnapshotStats,
+  listSnapshots,
   restoreSnapshotData,
   type BookmarkSnapshot,
 } from '../src/lib/snapshots.ts';
@@ -188,7 +190,40 @@ assert.equal((rootAfterSnap.children || []).some((c) => c.url === 'edge://extens
 const cossNode = rootAfterSnap.children!.find((c) => c.title === '开发')!.children![0].children![0].children![0];
 assert.equal(cossNode?.id, '30');
 assert.equal(cossNode?.dateAdded, 333);
-console.log('PASS snapshots build, stats, rolling retention & lossless 3-level restore');
+
+// Legacy snapshot key migration (neattab_snapshots -> puffin_snapshots)
+const mockLocalStore: Record<string, unknown> = {
+  neattab_snapshots: [
+    { id: 'legacy-1', createdAt: 1000, reason: '旧版存档', stats: snapStats, data: snapData },
+  ],
+};
+(globalThis as unknown as { chrome: unknown }).chrome = {
+  ...snapMock.api,
+  storage: {
+    local: {
+      get: async (keys: string | string[]) => {
+        const list = Array.isArray(keys) ? keys : [keys];
+        const out: Record<string, unknown> = {};
+        for (const k of list) {
+          if (k in mockLocalStore) out[k] = mockLocalStore[k];
+        }
+        return out;
+      },
+      set: async (items: Record<string, unknown>) => {
+        Object.assign(mockLocalStore, items);
+      },
+      remove: async (key: string) => {
+        delete mockLocalStore[key];
+      },
+    },
+  },
+};
+const migratedSnaps = await listSnapshots();
+assert.equal(migratedSnaps.length, 1);
+assert.equal(migratedSnaps[0].id, 'legacy-1');
+assert.equal(Array.isArray(mockLocalStore[SNAPSHOTS_STORAGE_KEY]), true);
+assert.equal('neattab_snapshots' in mockLocalStore, false);
+console.log('PASS snapshots build, stats, rolling retention, legacy migration & lossless 3-level restore');
 
 // 3. Normalized URL deduplication scan & cleanup: root shortcut always wins over subfolder copies
 const dupSeedRoot: Node = {

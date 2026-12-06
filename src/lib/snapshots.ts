@@ -2,7 +2,8 @@ import { findNode, hostOf, isHttpUrl, isLink } from './bookmarks.ts';
 import { hasExt } from './storage.ts';
 import type { SnapshotBookmark, SnapshotData, SnapshotFolder } from './types.ts';
 
-export const SNAPSHOTS_STORAGE_KEY = 'neattab_snapshots';
+export const SNAPSHOTS_STORAGE_KEY = 'puffin_snapshots';
+const LEGACY_SNAPSHOTS_STORAGE_KEY = 'neattab_snapshots';
 export const MAX_SNAPSHOTS = 10;
 
 export interface SnapshotStats {
@@ -111,8 +112,16 @@ function normalizeStoredSnapshots(raw: unknown): BookmarkSnapshot[] {
 export async function listSnapshots(): Promise<BookmarkSnapshot[]> {
   if (!storageAvailable()) return [];
   try {
-    const res = await chrome.storage.local.get(SNAPSHOTS_STORAGE_KEY);
-    return normalizeStoredSnapshots(res[SNAPSHOTS_STORAGE_KEY]);
+    const res = await chrome.storage.local.get([SNAPSHOTS_STORAGE_KEY, LEGACY_SNAPSHOTS_STORAGE_KEY]);
+    const current = normalizeStoredSnapshots(res[SNAPSHOTS_STORAGE_KEY]);
+    if (current.length > 0 || res[SNAPSHOTS_STORAGE_KEY] !== undefined) return current;
+
+    // 兼容旧版本存储键，避免更名升级后丢失历史快照
+    const legacy = normalizeStoredSnapshots(res[LEGACY_SNAPSHOTS_STORAGE_KEY]);
+    if (legacy.length > 0) {
+      await writeSnapshots(legacy);
+    }
+    return legacy;
   } catch {
     return [];
   }
@@ -121,6 +130,9 @@ export async function listSnapshots(): Promise<BookmarkSnapshot[]> {
 async function writeSnapshots(list: BookmarkSnapshot[]): Promise<void> {
   if (!storageAvailable()) return;
   await chrome.storage.local.set({ [SNAPSHOTS_STORAGE_KEY]: list.slice(0, MAX_SNAPSHOTS) });
+  if (typeof chrome.storage.local.remove === 'function') {
+    await chrome.storage.local.remove(LEGACY_SNAPSHOTS_STORAGE_KEY);
+  }
 }
 
 /**
@@ -216,7 +228,7 @@ export async function restoreSnapshotData(rootId: string, data: SnapshotData): P
     }
   };
 
-  const tmp = await chrome.bookmarks.create({ parentId: rootNode.id, title: '_neattab_restore_tmp_' });
+  const tmp = await chrome.bookmarks.create({ parentId: rootNode.id, title: '_puffin_restore_tmp_' });
   for (const it of data.loose || []) await placeItem(tmp.id, it);
   await createTree(tmp.id, data.folders || []);
   for (const special of preservedNonHttp) {
