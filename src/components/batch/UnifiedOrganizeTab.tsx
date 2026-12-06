@@ -421,7 +421,7 @@ export function UnifiedOrganizeTab({
         return;
       }
 
-      await saveSnapshot(rootId, '智能整理前');
+      await saveSnapshot(rootId, '批量整理前');
 
       const dupDeleteIds: string[] = [];
       for (const st of dupStates) {
@@ -1010,7 +1010,7 @@ export function UnifiedOrganizeTab({
               <p className="m-0 text-xs leading-relaxed text-ink2">
                 {aiReady
                   ? '支持多级目录重组、书签命名归类与规范化去重，预览确认后再写入并自动备份快照。'
-                  : '未配置 API Key 时可执行本地规范化去重扫描；配置后自动解锁 AI 深度整理。'}
+                  : '未配置 API Key 时可执行本地重复书签扫描；配置后解锁自动命名与目录整理。'}
               </p>
             </div>
 
@@ -1059,7 +1059,7 @@ export function UnifiedOrganizeTab({
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border border-line bg-subtle/60">
-                <span className="text-xs text-ink2">配置 DeepSeek API Key 即可解锁 AI 命名与目录整理</span>
+                <span className="text-xs text-ink2">配置 DeepSeek API Key 即可解锁自动命名与目录整理</span>
                 <Button variant="outline" size="sm" onClick={onOpenAiSettings} className="shrink-0">
                   前往配置
                 </Button>
@@ -1176,7 +1176,7 @@ export function UnifiedOrganizeTab({
 
       {auditSummary && (
         <div className="flex-none px-5 py-2 border-b border-line bg-surface text-xs text-ink2 leading-relaxed">
-          <span className="text-ink3 mr-1.5">AI 诊断</span>
+          <span className="text-ink3 mr-1.5">整理诊断</span>
           <span>{auditSummary}</span>
         </div>
       )}

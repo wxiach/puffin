@@ -26,7 +26,7 @@ const NAV_ITEMS: ReadonlyArray<{
   Icon: typeof SlidersHorizontal;
 }> = [
   { id: 'settings', label: '通用设置', Icon: SlidersHorizontal },
-  { id: 'organize', label: '智能整理', Icon: Sparkles },
+  { id: 'organize', label: '批量整理', Icon: Sparkles },
   { id: 'snapshots', label: '备份快照', Icon: History },
 ];
 

@@ -109,7 +109,7 @@ export function SnapshotsTab({
   return (
     <>
       <div className="flex-none flex flex-wrap items-center justify-between gap-2.5 px-5 py-2.5 bg-surface border-b border-line">
-        <span className="text-xs text-ink2">智能整理或恢复前自动留档，本地最多保留 10 份</span>
+        <span className="text-xs text-ink2">批量整理或恢复前自动留档，本地最多保留 10 份</span>
 
         <Button disabled={busy} onClick={handleSaveNow}>
           {workingId === '__save__' ? (
@@ -137,7 +137,7 @@ export function SnapshotsTab({
           <div className="border border-line bg-surface p-8 flex flex-col items-center justify-center text-center gap-2">
             <History className="w-6 h-6 text-ink3 mb-0.5" />
             <p className="m-0 text-sm font-medium text-ink">暂无备份快照</p>
-            <p className="m-0 text-xs text-ink3">执行智能整理前会自动留档，也可点击右上角手动保存。</p>
+            <p className="m-0 text-xs text-ink3">执行批量整理前会自动留档，也可点击右上角手动保存。</p>
           </div>
         ) : (
           <div className="border border-line bg-surface divide-y divide-line">

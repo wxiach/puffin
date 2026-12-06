@@ -52,7 +52,7 @@ export function SettingsContent({
       if (fromUserAction && trimmed) {
         void requestDeepSeekPermission();
       }
-      updateAi({ apiKey: trimmed }, trimmed ? 'API Key 已保存，AI 已启用' : '已清空 API Key，AI 已关闭');
+      updateAi({ apiKey: trimmed }, trimmed ? 'API Key 已保存，自动整理已启用' : '已清空 API Key，已切回离线模式');
       setTestResult(null);
     }
   };
@@ -92,10 +92,10 @@ export function SettingsContent({
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-subtle/35 dark:bg-background p-5 space-y-5">
-      {/* 分组一：AI 服务 */}
+      {/* 分组一：模型服务 */}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="m-0 text-xs font-medium text-ink2">AI 服务</h2>
+          <h2 className="m-0 text-xs font-medium text-ink2">模型服务</h2>
           <Badge variant={aiActive ? 'success' : 'muted'}>
             {aiActive && <Check className="w-3 h-3 stroke-[2.4]" />}
             {aiActive ? '已启用' : '未配置'}
@@ -166,7 +166,7 @@ export function SettingsContent({
 
             <div className="min-w-0 max-w-[260px]">
               <NativeSelect
-                aria-label="AI 模型"
+                aria-label="对话模型"
                 value={prefs.ai.model}
                 onChange={(e) => updateAi({ model: e.target.value })}
                 className="h-8"

@@ -229,7 +229,7 @@ export function PopupApp() {
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setAiStatus('error');
-        setAiError(err instanceof Error ? err.message : 'AI 请求失败');
+        setAiError(err instanceof Error ? err.message : '推荐请求失败');
       } finally {
         if (aiAbortRef.current === ac) aiAbortRef.current = null;
       }
@@ -260,7 +260,7 @@ export function PopupApp() {
           title: '当前页面不支持收藏',
           subtitle: '仅支持收藏 http / https 网页，可直接在弹窗内整理书签。',
           actions: [
-            { label: '智能整理', onClick: () => openManage('organize') },
+            { label: '批量整理', onClick: () => openManage('organize') },
             { label: '关闭', outline: true, onClick: () => window.close() },
           ],
         });
@@ -585,7 +585,7 @@ export function PopupApp() {
                 {aiStatus === 'loading' ? (
                   <span className="inline-flex items-center gap-1 font-medium text-accent">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    AI 识别中…
+                    识别中…
                   </span>
                 ) : showTitleToggle ? (
                   <div
@@ -607,7 +607,7 @@ export function PopupApp() {
                       )}
                     >
                       <Sparkles className="w-3 h-3 shrink-0" />
-                      <span>AI</span>
+                      <span>推荐</span>
                     </button>
                     <button
                       type="button"
@@ -628,11 +628,11 @@ export function PopupApp() {
                 ) : aiStatus === 'done' ? (
                   <span className="inline-flex items-center gap-1 font-medium text-accent">
                     <Sparkles className="w-3.5 h-3.5" />
-                    AI 建议
+                    已推荐
                   </span>
                 ) : aiStatus === 'error' ? (
                   <span className="inline-flex items-center gap-1.5 text-ink3">
-                    <span title={aiError}>AI 不可用</span>
+                    <span title={aiError}>推荐不可用</span>
                     {aiReady && (
                       <button
                         type="button"
@@ -650,7 +650,7 @@ export function PopupApp() {
                     className="inline-flex items-center gap-1 h-6 px-2 text-accent font-medium hover:bg-accent-soft cursor-pointer transition-colors"
                   >
                     <Sparkles className="w-3 h-3" />
-                    AI 优化
+                    优化标题
                   </button>
                 ) : null}
               </div>

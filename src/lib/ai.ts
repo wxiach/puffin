@@ -147,7 +147,7 @@ async function callDeepSeekJson<T>(
     const content = message?.content || '';
     const reasoning = typeof message?.reasoning_content === 'string' ? message.reasoning_content.trim() : undefined;
     const parsed = parseJsonLoose<T>(content);
-    if (!parsed) throw new Error('AI 返回格式无法解析');
+    if (!parsed) throw new Error('模型返回格式无法解析');
     return { data: parsed, latencyMs, reasoning };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;

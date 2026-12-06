@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Puffin — 智能书签收藏与整理",
+  "name": "Puffin — 书签收藏与整理",
   "short_name": "Puffin",
   "version": "0.2.0",
-  "description": "轻量浏览器书签助手，支持 AI 智能收藏当前页、批量命名归类、多级目录整理、规范化去重与本地备份快照。",
+  "description": "简洁的浏览器书签收藏与整理扩展，支持自动命名归类、多级目录整理、重复清理与本地备份快照。",
   "minimum_chrome_version": "110",
   "permissions": ["bookmarks", "storage", "favicon", "activeTab", "scripting"],
   "optional_host_permissions": ["https://api.deepseek.com/*"],
@@ -12,7 +12,7 @@
     "open_in_tab": false
   },
   "action": {
-    "default_title": "Puffin — 智能收藏",
+    "default_title": "Puffin — 收藏当前页",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
