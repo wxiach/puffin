@@ -85,6 +85,10 @@ async function callDeepSeekJson<T>(
   const apiKey = ai.apiKey.trim();
   if (!apiKey) throw new Error('未填写 DeepSeek API Key');
 
+  // 发请求前强制校验 optional_host_permissions，避免绕过授权访问外部接口
+  const permitted = await hasDeepSeekPermission();
+  if (!permitted) throw new Error('未授予 DeepSeek 接口访问权限，请在设置中允许后重试');
+
   const enableThinking = Boolean(opts.thinking);
   const controller = new AbortController();
   const timeoutMs = opts.timeoutMs ?? (enableThinking ? 120_000 : 8000);
@@ -448,6 +452,10 @@ export async function batchSuggestRenames(params: {
       const folderChanged = includeCategory && suggestedFolderId !== src.folderId;
       const suggestedFolderPath = folderById.get(suggestedFolderId) || src.folderPath;
       const changed = titleChanged || folderChanged;
+      let fallbackReason = '无需调整';
+      if (changed) {
+        fallbackReason = folderChanged && !titleChanged ? '建议归类' : '精简整理';
+      }
       return {
         id: src.id,
         url: src.url,
@@ -459,9 +467,7 @@ export async function batchSuggestRenames(params: {
         originalTitle: src.title,
         suggestedTitle,
         titleChanged,
-        reason:
-          hit?.reason ||
-          (changed ? (folderChanged && !titleChanged ? '建议归类' : '精简整理') : '无需调整'),
+        reason: hit?.reason || fallbackReason,
         changed,
       };
     });

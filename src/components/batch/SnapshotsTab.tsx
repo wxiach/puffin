@@ -128,18 +128,20 @@ export function SnapshotsTab({
       )}
 
       <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-subtle/35 dark:bg-background p-5">
-        {loading ? (
+        {loading && (
           <div className="h-full flex items-center justify-center gap-2 text-xs text-ink3">
             <Loader2 className="w-4 h-4 animate-spin text-accent" />
             <span>正在加载…</span>
           </div>
-        ) : snapshots.length === 0 ? (
+        )}
+        {!loading && snapshots.length === 0 && (
           <div className="border border-line bg-surface p-8 flex flex-col items-center justify-center text-center gap-2">
             <History className="w-6 h-6 text-ink3 mb-0.5" />
             <p className="m-0 text-sm font-medium text-ink">暂无备份快照</p>
             <p className="m-0 text-xs text-ink3">执行批量整理前会自动留档，也可点击右上角手动保存。</p>
           </div>
-        ) : (
+        )}
+        {!loading && snapshots.length > 0 && (
           <div className="border border-line bg-surface divide-y divide-line">
             {snapshots.map((snap) => {
               const isRestoring = workingId === snap.id;

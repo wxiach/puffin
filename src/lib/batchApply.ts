@@ -1,6 +1,7 @@
 import type { AuditFolderSummary, BatchRenameInput, FolderAuditSuggestion } from './ai.ts';
 import { isInsideFolder } from './bookmarks.ts';
 import { applyDuplicateCleanup } from './dedup.ts';
+import { saveSnapshot } from './snapshots.ts';
 import type { BookmarkItem, FolderNode } from './types.ts';
 
 export const PLANNED_FOLDER_PREFIX = '__planned__:';
@@ -323,8 +324,12 @@ export async function applyUnifiedOrganizePlan(params: {
   dupDeleteIds: string[];
   auditSuggestions: FolderAuditSuggestion[];
   renameChanges: BookmarkRenameChange[];
+  snapshotReason?: string;
 }): Promise<UnifiedOrganizeApplyResult> {
-  const { rootId, dupDeleteIds, auditSuggestions, renameChanges } = params;
+  const { rootId, dupDeleteIds, auditSuggestions, renameChanges, snapshotReason = '批量整理前' } = params;
+
+  // 批量修改前强制自动备份快照，确保任意调用入口均可一键撤回
+  await saveSnapshot(rootId, snapshotReason);
 
   // 1. 清理重复书签
   const dupRes = await applyDuplicateCleanup(dupDeleteIds);

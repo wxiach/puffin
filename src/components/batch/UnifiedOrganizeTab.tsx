@@ -34,7 +34,6 @@ import {
 } from '@/lib/batchApply';
 import { findNode } from '@/lib/bookmarks';
 import { scanDuplicateBookmarks, type DuplicateGroup } from '@/lib/dedup';
-import { saveSnapshot } from '@/lib/snapshots';
 import type { AiConfig, BookmarkItem, FolderNode } from '@/lib/types';
 import { cn } from '@/lib/cn';
 
@@ -331,12 +330,9 @@ export function UnifiedOrganizeTab({
     const itemsForAi = activeScope.items.filter((it) => !dupDropIds.has(it.id));
 
     if ((optRename || optCategory) && itemsForAi.length > 0) {
-      const actionLabel =
-        optRename && optCategory
-          ? '命名与归类'
-          : optRename
-            ? '命名优化'
-            : '分类归档';
+      let actionLabel = '分类归档';
+      if (optRename && optCategory) actionLabel = '命名与归类';
+      else if (optRename) actionLabel = '命名优化';
       setStageText(`正在深度思考${actionLabel} 0 / ${itemsForAi.length}…`);
       await batchSuggestRenames({
         ai,
@@ -420,8 +416,6 @@ export function UnifiedOrganizeTab({
         setPhase('review');
         return;
       }
-
-      await saveSnapshot(rootId, '批量整理前');
 
       const dupDeleteIds: string[] = [];
       for (const st of dupStates) {
@@ -548,16 +542,16 @@ export function UnifiedOrganizeTab({
         <div className="divide-y divide-line">
           {auditRows.map((row) => {
             const badge = AUDIT_BADGE[row.type];
-            const movedItems =
-              row.type === 'merge' && row.sourceId
-                ? folderItemsMap.get(row.sourceId) || []
-                : row.type === 'move_folder' && row.folderId
-                  ? folderItemsMap.get(row.folderId) || []
-                  : row.type === 'create' && row.moveBookmarkIds?.length
-                    ? row.moveBookmarkIds
-                        .map((id) => bookmarkById.get(id))
-                        .filter((x): x is BookmarkItem => Boolean(x))
-                    : [];
+            let movedItems: BookmarkItem[] = [];
+            if (row.type === 'merge' && row.sourceId) {
+              movedItems = folderItemsMap.get(row.sourceId) || [];
+            } else if (row.type === 'move_folder' && row.folderId) {
+              movedItems = folderItemsMap.get(row.folderId) || [];
+            } else if (row.type === 'create' && row.moveBookmarkIds?.length) {
+              movedItems = row.moveBookmarkIds
+                .map((id) => bookmarkById.get(id))
+                .filter((x): x is BookmarkItem => Boolean(x));
+            }
 
             return (
               <div
@@ -659,16 +653,16 @@ export function UnifiedOrganizeTab({
 
     if (activeCat === 'bookmarks') {
       if (visibleRenameRows.length === 0) {
+        let emptyBookmarkHint = '暂无书签命名或归类建议。';
+        if (phase === 'running') {
+          emptyBookmarkHint = '正在深度思考书签名称与分类…';
+        } else if (renameRows.length > 0) {
+          emptyBookmarkHint = `这 ${renameRows.length} 条书签的名称与分类都很整齐。`;
+        }
         return (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center gap-1.5 text-xs text-ink3">
             <CheckCircle2 className="w-5 h-5 text-emerald mb-1" />
-            <span>
-              {phase === 'running'
-                ? '正在深度思考书签名称与分类…'
-                : renameRows.length > 0
-                  ? `这 ${renameRows.length} 条书签的名称与分类都很整齐。`
-                  : '暂无书签命名或归类建议。'}
-            </span>
+            <span>{emptyBookmarkHint}</span>
           </div>
         );
       }

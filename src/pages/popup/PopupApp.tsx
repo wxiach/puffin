@@ -551,6 +551,95 @@ export function PopupApp() {
   const isUsingRawTitle = title.trim() === rawTitle;
   const aiReady = isAiReady(prefs.ai);
 
+  const renderTitleStatus = () => {
+    if (aiStatus === 'loading') {
+      return (
+        <span className="inline-flex items-center gap-1 font-medium text-accent">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          识别中…
+        </span>
+      );
+    }
+    if (showTitleToggle) {
+      return (
+        <div
+          role="group"
+          aria-label="切换标题来源"
+          className="inline-flex items-center p-[2px] bg-black/[0.06] dark:bg-white/[0.09] leading-none"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              userTouchedTitleRef.current = true;
+              setTitle(aiSuggestedTitle);
+            }}
+            className={cn(
+              'inline-flex items-center gap-1 h-[22px] px-2 cursor-pointer transition-[background-color,color,box-shadow] duration-120',
+              isUsingAiTitle
+                ? 'bg-surface text-accent font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+                : 'text-ink2 hover:text-ink',
+            )}
+          >
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span>推荐</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              userTouchedTitleRef.current = true;
+              setTitle(rawTitle);
+            }}
+            className={cn(
+              'inline-flex items-center h-[22px] px-2 cursor-pointer transition-[background-color,color,box-shadow] duration-120',
+              isUsingRawTitle
+                ? 'bg-surface text-ink font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+                : 'text-ink2 hover:text-ink',
+            )}
+          >
+            原标题
+          </button>
+        </div>
+      );
+    }
+    if (aiStatus === 'done') {
+      return (
+        <span className="inline-flex items-center gap-1 font-medium text-accent">
+          <Sparkles className="w-3.5 h-3.5" />
+          已推荐
+        </span>
+      );
+    }
+    if (aiStatus === 'error') {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-ink3">
+          <span title={aiError}>推荐不可用</span>
+          {aiReady && (
+            <button
+              type="button"
+              onClick={handleTriggerAiOptimize}
+              className="p-0 border-0 bg-transparent text-accent hover:underline cursor-pointer"
+            >
+              重试
+            </button>
+          )}
+        </span>
+      );
+    }
+    if (existing && aiReady) {
+      return (
+        <button
+          type="button"
+          onClick={handleTriggerAiOptimize}
+          className="inline-flex items-center gap-1 h-6 px-2 text-accent font-medium hover:bg-accent-soft cursor-pointer transition-colors"
+        >
+          <Sparkles className="w-3 h-3" />
+          优化标题
+        </button>
+      );
+    }
+    return null;
+  };
+
   return (
     <div className="w-[352px] flex flex-col bg-surface text-ink">
       <PopupTopBar
@@ -558,14 +647,14 @@ export function PopupApp() {
         onOpenSettings={() => openManage('settings')}
       />
 
-      {notice ? (
-        <PopupNoticeView notice={notice} />
-      ) : !ready ? (
+      {notice && <PopupNoticeView notice={notice} />}
+      {!notice && !ready && (
         <div className="px-5 py-10 flex items-center justify-center gap-2 text-xs text-ink3">
           <Loader2 className="w-4 h-4 animate-spin text-accent" />
           读取中…
         </div>
-      ) : (
+      )}
+      {!notice && ready && (
         <>
           {/* 区块一：书签名称（站点图标嵌入输入框，与上方浅灰插件标题栏彻底区隔） */}
           <div className="px-4 py-3.5 border-b border-line bg-surface flex flex-col gap-2.5">
@@ -582,77 +671,7 @@ export function PopupApp() {
               </div>
 
               <div className="inline-flex items-center gap-1.5 shrink-0 text-xs">
-                {aiStatus === 'loading' ? (
-                  <span className="inline-flex items-center gap-1 font-medium text-accent">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    识别中…
-                  </span>
-                ) : showTitleToggle ? (
-                  <div
-                    role="group"
-                    aria-label="切换标题来源"
-                    className="inline-flex items-center p-[2px] bg-black/[0.06] dark:bg-white/[0.09] leading-none"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        userTouchedTitleRef.current = true;
-                        setTitle(aiSuggestedTitle);
-                      }}
-                      className={cn(
-                        'inline-flex items-center gap-1 h-[22px] px-2 cursor-pointer transition-[background-color,color,box-shadow] duration-120',
-                        isUsingAiTitle
-                          ? 'bg-surface text-accent font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
-                          : 'text-ink2 hover:text-ink',
-                      )}
-                    >
-                      <Sparkles className="w-3 h-3 shrink-0" />
-                      <span>推荐</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        userTouchedTitleRef.current = true;
-                        setTitle(rawTitle);
-                      }}
-                      className={cn(
-                        'inline-flex items-center h-[22px] px-2 cursor-pointer transition-[background-color,color,box-shadow] duration-120',
-                        isUsingRawTitle
-                          ? 'bg-surface text-ink font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
-                          : 'text-ink2 hover:text-ink',
-                      )}
-                    >
-                      原标题
-                    </button>
-                  </div>
-                ) : aiStatus === 'done' ? (
-                  <span className="inline-flex items-center gap-1 font-medium text-accent">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    已推荐
-                  </span>
-                ) : aiStatus === 'error' ? (
-                  <span className="inline-flex items-center gap-1.5 text-ink3">
-                    <span title={aiError}>推荐不可用</span>
-                    {aiReady && (
-                      <button
-                        type="button"
-                        onClick={handleTriggerAiOptimize}
-                        className="p-0 border-0 bg-transparent text-accent hover:underline cursor-pointer"
-                      >
-                        重试
-                      </button>
-                    )}
-                  </span>
-                ) : existing && aiReady ? (
-                  <button
-                    type="button"
-                    onClick={handleTriggerAiOptimize}
-                    className="inline-flex items-center gap-1 h-6 px-2 text-accent font-medium hover:bg-accent-soft cursor-pointer transition-colors"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    优化标题
-                  </button>
-                ) : null}
+                {renderTitleStatus()}
               </div>
             </div>
 

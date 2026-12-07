@@ -87,6 +87,15 @@
   color-scheme: dark;
 }
 
+@theme {
+  /* 禁用默认圆角与默认色板，仅暴露 0px 直角与下方定义的语义色 */
+  --radius-*: initial;
+  --radius: 0px;
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+}
+
 @theme inline {
   --font-sans: var(--font);
   --font-mono: var(--mono);

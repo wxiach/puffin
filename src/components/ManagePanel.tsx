@@ -206,7 +206,7 @@ export function ManagePanel({
 
         {/* 右侧主内容区 */}
         <main className="min-w-0 min-h-0 flex flex-col bg-surface">
-          {tab === 'organize' ? (
+          {tab === 'organize' && (
             <UnifiedOrganizeTab
               ai={prefs.ai}
               rootId={resolvedRootId}
@@ -222,7 +222,8 @@ export function ManagePanel({
                 flash(summary);
               }}
             />
-          ) : tab === 'snapshots' ? (
+          )}
+          {tab === 'snapshots' && (
             <SnapshotsTab
               active={tab === 'snapshots'}
               rootId={resolvedRootId}
@@ -234,7 +235,8 @@ export function ManagePanel({
               }}
               onFlash={flash}
             />
-          ) : (
+          )}
+          {tab === 'settings' && (
             <>
               <SettingsContent prefs={prefs} onPatch={handlePatch} />
               <div className="flex-none flex items-center justify-between gap-3 px-5 py-2.5 border-t border-line bg-surface">
