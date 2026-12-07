@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildRootTree } from '../src/lib/bookmarks.ts';
 import { detectPageKind, normalizeUrlForDedup, parseUrl } from '../src/lib/urlRules.ts';
-import { chunkItemsByFolder } from '../src/lib/ai.ts';
+import { chunkItemsByFolder, DEEPSEEK_ORIGIN, testDeepSeekConnection } from '../src/lib/ai.ts';
 import { applyDuplicateCleanup, scanDuplicateBookmarks } from '../src/lib/dedup.ts';
 import {
   applyUnifiedOrganizePlan,
@@ -425,5 +428,95 @@ assert.equal(deployDir.children![0]?.id, 'pf3s');
 assert.equal(deployDir.children![0]?.children![0]?.id, 'pb5');
 assert.equal(devDir.children!.some((c) => c.id === 'pb4' && c.title === 'Vite 构建工具'), true);
 console.log('PASS multi-level scopes, projected folders, move_folder & 4-phase unified apply');
+
+// 7. Project invariants: manifest permissions, version sync, permission gate & automatic pre-apply snapshot
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pkgJson = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+  version: string;
+};
+const manifestJson = JSON.parse(
+  readFileSync(resolve(repoRoot, 'public/manifest.json'), 'utf8'),
+) as {
+  version: string;
+  permissions?: string[];
+  host_permissions?: string[];
+  optional_host_permissions?: string[];
+};
+
+assert.equal(manifestJson.version, pkgJson.version, 'package.json 与 public/manifest.json 版本号必须一致');
+
+const ALLOWED_PERMISSIONS = new Set(['bookmarks', 'storage', 'favicon', 'activeTab', 'scripting']);
+for (const perm of manifestJson.permissions || []) {
+  assert.equal(ALLOWED_PERMISSIONS.has(perm), true, `不允许在 permissions 中声明未审批权限: ${perm}`);
+}
+assert.equal(
+  'host_permissions' in manifestJson,
+  false,
+  '外部域名必须声明在 optional_host_permissions 中，禁止使用 host_permissions',
+);
+assert.equal(
+  (manifestJson.optional_host_permissions || []).includes(DEEPSEEK_ORIGIN),
+  true,
+  'DEEPSEEK_ORIGIN 必须声明在 optional_host_permissions 中',
+);
+
+// Permission gate inside ai.ts must reject before invoking fetch when host permission is missing
+const origFetch = globalThis.fetch;
+let fetchCalled = false;
+globalThis.fetch = (async () => {
+  fetchCalled = true;
+  throw new Error('fetch should not be called without permission');
+}) as typeof fetch;
+(globalThis as unknown as { chrome: unknown }).chrome = {
+  permissions: {
+    contains: async () => false,
+  },
+};
+try {
+  const deniedRes = await testDeepSeekConnection({
+    enabled: true,
+    apiKey: 'sk-test-key',
+    model: 'deepseek-flash',
+  });
+  assert.equal(deniedRes.ok, false);
+  assert.equal(fetchCalled, false, '未获得 optional_host_permissions 时禁止发起外部请求');
+} finally {
+  globalThis.fetch = origFetch;
+}
+
+// applyUnifiedOrganizePlan must automatically persist a backup snapshot before modifying bookmarks
+const autoSnapStore: Record<string, unknown> = {};
+const autoSnapMock = createMockChrome(dupSeedRoot);
+(globalThis as unknown as { chrome: unknown }).chrome = {
+  ...autoSnapMock.api,
+  storage: {
+    local: {
+      get: async (keys: string | string[]) => {
+        const list = Array.isArray(keys) ? keys : [keys];
+        const out: Record<string, unknown> = {};
+        for (const k of list) {
+          if (k in autoSnapStore) out[k] = autoSnapStore[k];
+        }
+        return out;
+      },
+      set: async (items: Record<string, unknown>) => {
+        Object.assign(autoSnapStore, items);
+      },
+      remove: async (key: string) => {
+        delete autoSnapStore[key];
+      },
+    },
+  },
+};
+await applyUnifiedOrganizePlan({
+  rootId: '1',
+  dupDeleteIds: ['b1'],
+  auditSuggestions: [],
+  renameChanges: [],
+});
+const savedSnaps = autoSnapStore[SNAPSHOTS_STORAGE_KEY] as BookmarkSnapshot[] | undefined;
+assert.equal(Array.isArray(savedSnaps) && savedSnaps.length === 1, true, '批量整理前必须自动写入本地快照');
+assert.equal(savedSnaps?.[0]?.reason, '批量整理前');
+console.log('PASS manifest permissions, version sync, permission gate & automatic pre-apply snapshot');
 
 console.log('ALL TESTS PASSED');
