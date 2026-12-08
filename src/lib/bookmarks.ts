@@ -1,5 +1,5 @@
 import { canFaviconUrl } from './storage.ts';
-import type { BookmarkItem, FlatFolder, FolderNode } from './types.ts';
+import type { BookmarkItem, FolderNode } from './types.ts';
 
 export function hostOf(url: string | undefined): string {
   if (!url) return '';
@@ -45,14 +45,8 @@ export function faviconSrc(url: string): string {
 
 export interface BuiltRoot {
   resolvedRootId: string;
-  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
-  rootName?: string;
   tops: FolderNode[];
   loose: BookmarkItem[];
-  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
-  folderMap?: Map<string, FlatFolder>;
-  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
-  itemIndex?: Map<string, BookmarkItem>;
 }
 
 function itemOf(node: chrome.bookmarks.BookmarkTreeNode & { url: string }): BookmarkItem {

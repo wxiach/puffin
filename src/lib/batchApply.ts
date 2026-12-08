@@ -5,14 +5,6 @@ import {
   PLANNED_FOLDER_PREFIX,
   type BookmarkRenameChange,
 } from './organizePlan.ts';
-export {
-  buildProjectedFolders,
-  collectAuditFolders,
-  collectFlatFolders,
-  collectScopeItems,
-  type FlatFolderOption,
-  type ScopeOption,
-} from './organizePlan.ts';
 import { saveSnapshot } from './snapshots.ts';
 
 export async function isFolderTrulyEmpty(folderId: string): Promise<boolean> {

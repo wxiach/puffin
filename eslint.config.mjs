@@ -1,36 +1,43 @@
 import tseslint from 'typescript-eslint';
 
+const ROUNDED_RE = '\\brounded-(?:xs|sm|md|lg|xl|2xl|3xl|full|\\[)';
+const HEX_COLOR_RE = '\\b(?:bg|text|border|outline|ring|fill|stroke)-\\[#';
+
 const NO_PRIVACY_AND_STYLE_VIOLATIONS = [
   {
     selector: "MemberExpression[object.name='chrome'][property.name='history']",
     message: '隐私红线：禁止读取浏览器历史记录（chrome.history）。',
   },
   {
-    selector:
-      "JSXAttribute[name.name='className'] Literal[value=/\\brounded-(?:xs|sm|md|lg|xl|2xl|3xl|full|\\[)/]",
+    selector: `JSXAttribute[name.name='className'] Literal[value=/${ROUNDED_RE}/]`,
     message: '界面约束：保持 0px 直角设计，禁止使用非零圆角类名。',
   },
   {
-    selector:
-      "JSXAttribute[name.name='className'] TemplateElement[value.raw=/\\brounded-(?:xs|sm|md|lg|xl|2xl|3xl|full|\\[)/]",
+    selector: `JSXAttribute[name.name='className'] TemplateElement[value.raw=/${ROUNDED_RE}/]`,
     message: '界面约束：保持 0px 直角设计，禁止使用非零圆角类名。',
   },
   {
-    selector:
-      "JSXAttribute[name.name='className'] Literal[value=/\\b(?:bg|text|border|outline|ring|fill|stroke)-\\[#/]",
+    selector: `CallExpression[callee.name='cva'] Literal[value=/${ROUNDED_RE}/]`,
+    message: '界面约束：保持 0px 直角设计，禁止在 cva 中使用非零圆角类名。',
+  },
+  {
+    selector: `JSXAttribute[name.name='className'] Literal[value=/${HEX_COLOR_RE}/]`,
     message: '界面约束：禁止硬编码十六进制颜色，请使用 globals.css 语义变量。',
   },
   {
-    selector:
-      "JSXAttribute[name.name='className'] TemplateElement[value.raw=/\\b(?:bg|text|border|outline|ring|fill|stroke)-\\[#/]",
+    selector: `JSXAttribute[name.name='className'] TemplateElement[value.raw=/${HEX_COLOR_RE}/]`,
     message: '界面约束：禁止硬编码十六进制颜色，请使用 globals.css 语义变量。',
+  },
+  {
+    selector: `CallExpression[callee.name='cva'] Literal[value=/${HEX_COLOR_RE}/]`,
+    message: '界面约束：禁止在 cva 中硬编码十六进制颜色，请使用 globals.css 语义变量。',
   },
 ];
 
 const NO_RAW_NETWORK = [
   {
     selector: "CallExpression[callee.name='fetch']",
-    message: '隐私红线：外部网络请求必须收敛到 src/lib/ai.ts（或受 optional_host_permissions 守门的统一封装）。',
+    message: '隐私红线：外部网络请求必须收敛到 src/lib/aiClient.ts（受 optional_host_permissions 守门）。',
   },
   {
     selector: "NewExpression[callee.name=/^(XMLHttpRequest|WebSocket)$/]",
@@ -42,7 +49,7 @@ const NO_TREE_DELETE_IN_UI = [
   {
     selector:
       "MemberExpression[object.object.name='chrome'][object.property.name='bookmarks'][property.name='removeTree']",
-    message: '书签安全：禁止在组件层直接删除目录树，请通过 src/lib/ 批量写入入口执行。',
+    message: '书签安全：禁止在组件层直接删除文件夹树，请通过 src/lib/ 批量写入入口执行。',
   },
 ];
 
@@ -67,7 +74,7 @@ export default tseslint.config(
     },
   },
   {
-    // src/lib/aiClient.ts 是当前唯一允许发起外部 fetch 的出口（内置 hasDeepSeekPermission 校验）
+    // src/lib/aiClient.ts 是唯一允许发起外部 fetch 的出口（内置 hasDeepSeekPermission 校验）
     files: ['src/lib/aiClient.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...NO_PRIVACY_AND_STYLE_VIOLATIONS],
@@ -95,7 +102,7 @@ export default tseslint.config(
     },
   },
   {
-    // 组件与页面统一使用 @/ 别名，禁止跨目录相对导入与直接删除目录树
+    // 组件与页面统一使用 @/ 别名，禁止跨目录相对导入与直接删除文件夹树
     files: ['src/components/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
@@ -116,22 +123,5 @@ export default tseslint.config(
         ...NO_TREE_DELETE_IN_UI,
       ],
     },
-  },
-  {
-    // 历史大文件过渡上限：锁定当前体量避免继续膨胀，后续重构时逐步收敛到 400 行以内
-    files: ['src/components/batch/UnifiedOrganizeTab.tsx'],
-    rules: { 'max-lines': ['error', { max: 1120, skipBlankLines: true, skipComments: true }] },
-  },
-  {
-    files: ['src/lib/ai.ts'],
-    rules: { 'max-lines': ['error', { max: 700, skipBlankLines: true, skipComments: true }] },
-  },
-  {
-    files: ['src/pages/popup/PopupApp.tsx'],
-    rules: { 'max-lines': ['error', { max: 685, skipBlankLines: true, skipComments: true }] },
-  },
-  {
-    files: ['src/lib/batchApply.ts'],
-    rules: { 'max-lines': ['error', { max: 430, skipBlankLines: true, skipComments: true }] },
   },
 );

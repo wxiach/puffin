@@ -7,20 +7,15 @@ export const READING_FOLDER_RE = /阅读|稍后|待看|文章|帖子|read\s*late
 export const PROTECTED_READING_FOLDER_RE = /^(阅读清单|稍后阅读|Reading List)$/i;
 
 export const DEFAULT_AI: AiConfig = {
-  enabled: true,
   apiKey: '',
   model: 'deepseek-flash',
 };
 
 export const DEFAULTS: Prefs = {
-  rootId: BOOKMARK_ROOT_ID,
   theme: 'auto',
   lastFolderId: '',
   ai: { ...DEFAULT_AI },
 };
-
-/** @deprecated 兼容过渡导出，UI 迁移完成后移除 */
-export const hasExt = typeof chrome !== 'undefined' && Boolean(chrome.bookmarks);
 
 export function hasBookmarksApi(): boolean {
   return typeof chrome !== 'undefined' && Boolean(chrome.bookmarks);
@@ -72,11 +67,9 @@ export function normalizePrefs(raw: Partial<Prefs> | undefined): Prefs {
   const apiKey = typeof aiRaw.apiKey === 'string' ? aiRaw.apiKey.trim() : '';
   const rawModel = typeof aiRaw.model === 'string' ? aiRaw.model.trim() : '';
   return {
-    rootId: typeof raw?.rootId === 'string' && raw.rootId ? raw.rootId : BOOKMARK_ROOT_ID,
     theme: (raw?.theme === 'light' || raw?.theme === 'dark' ? raw.theme : 'auto') as ThemeMode,
     lastFolderId: typeof raw?.lastFolderId === 'string' ? raw.lastFolderId : '',
     ai: {
-      enabled: aiRaw.enabled !== false,
       apiKey,
       // 迁移旧版默认 deepseek-chat 到当前默认模型
       model: rawModel && rawModel !== 'deepseek-chat' ? rawModel : DEFAULT_AI.model,

@@ -1,15 +1,11 @@
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export interface AiConfig {
-  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
-  enabled?: boolean;
   apiKey: string;
   model: string;
 }
 
 export interface Prefs {
-  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
-  rootId: string;
   theme: ThemeMode;
   lastFolderId: string;
   ai: AiConfig;
