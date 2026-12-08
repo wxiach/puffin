@@ -1,5 +1,5 @@
 import { findNode, hostOf, isHttpUrl, isLink } from './bookmarks.ts';
-import { hasExt } from './storage.ts';
+import { hasBookmarksApi } from './storage.ts';
 import type { SnapshotBookmark, SnapshotData, SnapshotFolder } from './types.ts';
 
 export const SNAPSHOTS_STORAGE_KEY = 'puffin_snapshots';
@@ -34,7 +34,6 @@ function serializeFolder(node: chrome.bookmarks.BookmarkTreeNode, depth: number)
   return out;
 }
 
-/** 将当前收藏夹树序列化为本地快照数据（保留任意多级目录与顺序）。 */
 export function buildSnapshotData(rootNode: chrome.bookmarks.BookmarkTreeNode): SnapshotData {
   const loose: SnapshotBookmark[] = [];
   const folders: SnapshotFolder[] = [];
@@ -50,14 +49,13 @@ export function buildSnapshotData(rootNode: chrome.bookmarks.BookmarkTreeNode): 
 
   return {
     version: 1,
-    root: (rootNode.title || '收藏夹栏').trim(),
+    root: (rootNode.title || '书签栏').trim(),
     exportedAt: new Date().toISOString(),
     loose,
     folders,
   };
 }
 
-/** 统计快照中的分组数与书签总数。 */
 export function countSnapshotStats(data: SnapshotData): SnapshotStats {
   let folderCount = 0;
   let itemCount = Array.isArray(data.loose) ? data.loose.length : 0;
@@ -74,7 +72,6 @@ export function countSnapshotStats(data: SnapshotData): SnapshotStats {
   return { folderCount, itemCount };
 }
 
-/** 将新快照插入列表头部并按上限裁剪。 */
 export function appendSnapshotList(
   existing: BookmarkSnapshot[],
   next: BookmarkSnapshot,
@@ -101,7 +98,7 @@ function normalizeStoredSnapshots(raw: unknown): BookmarkSnapshot[] {
     valid.push({
       id: String(rec.id),
       createdAt: rec.createdAt,
-      reason: String(rec.reason || '手动存档'),
+      reason: String(rec.reason || '手动保存'),
       stats: countSnapshotStats(rec.data),
       data: rec.data,
     });
@@ -135,15 +132,11 @@ async function writeSnapshots(list: BookmarkSnapshot[]): Promise<void> {
   }
 }
 
-/**
- * 读取当前书签树并保存一条本地快照（不触发文件下载）。
- * 用于智能整理或恢复快照前自动兜底，或用户手动存档。
- */
 export async function saveSnapshot(
   rootId: string,
   reason: string,
 ): Promise<BookmarkSnapshot | null> {
-  if (!hasExt && typeof chrome?.bookmarks?.getTree !== 'function') return null;
+  if (!hasBookmarksApi()) return null;
 
   const [treeRoot] = await chrome.bookmarks.getTree();
   const rootNode = findNode(treeRoot, rootId) || (treeRoot.children || [])[0];
@@ -154,7 +147,7 @@ export async function saveSnapshot(
   const snapshot: BookmarkSnapshot = {
     id: `snap_${now}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: now,
-    reason: reason.trim() || '手动存档',
+    reason: reason.trim() || '手动保存',
     stats: countSnapshotStats(data),
     data,
   };
@@ -175,42 +168,43 @@ export async function deleteSnapshot(id: string): Promise<BookmarkSnapshot[]> {
 function indexExistingBookmarks(
   node: chrome.bookmarks.BookmarkTreeNode,
   pool: Map<string, chrome.bookmarks.BookmarkTreeNode[]>,
-  nonHttp: chrome.bookmarks.BookmarkTreeNode[],
+  nonHttpSpecials: chrome.bookmarks.BookmarkTreeNode[],
 ): void {
   for (const c of node.children || []) {
-    if (c.url && isHttpUrl(c.url)) {
-      if (!pool.has(c.url)) pool.set(c.url, []);
-      pool.get(c.url)!.push(c);
+    if (isLink(c)) {
+      const list = pool.get(c.url) || [];
+      list.push(c);
+      pool.set(c.url, list);
     } else if (c.url) {
-      nonHttp.push(c);
+      nonHttpSpecials.push(c);
     } else {
-      indexExistingBookmarks(c, pool, nonHttp);
+      indexExistingBookmarks(c, pool, nonHttpSpecials);
     }
   }
 }
 
-/**
- * 将快照数据无损恢复到目标书签根目录：
- * - 优先复用已有同 URL 书签节点以保留 dateAdded；
- * - 完整保留 edge:// / chrome:// 等非 http 书签；
- * - 通过临时目录构建完成后再切换，降低恢复中断风险。
- */
 export async function restoreSnapshotData(rootId: string, data: SnapshotData): Promise<void> {
-  const extReady = typeof chrome !== 'undefined' && Boolean(chrome.bookmarks);
-  if (!extReady) throw new Error('当前非扩展环境，无法写入书签');
+  if (!hasBookmarksApi()) throw new Error('当前非扩展环境，无法写入书签');
 
   const [treeRoot] = await chrome.bookmarks.getTree();
   const rootNode = findNode(treeRoot, rootId) || (treeRoot.children || [])[0];
-  if (!rootNode) throw new Error('未找到目标目录');
+  if (!rootNode) throw new Error('未找到目标文件夹');
 
   const pool = new Map<string, chrome.bookmarks.BookmarkTreeNode[]>();
-  const preservedNonHttp: chrome.bookmarks.BookmarkTreeNode[] = [];
-  indexExistingBookmarks(rootNode, pool, preservedNonHttp);
+  const specialBookmarks: chrome.bookmarks.BookmarkTreeNode[] = [];
+  indexExistingBookmarks(rootNode, pool, specialBookmarks);
+
+  const movedBackups: Array<{ id: string; parentId: string; title: string }> = [];
 
   const placeItem = async (parentId: string, item: SnapshotBookmark) => {
     const queue = pool.get(item.url);
-    if (queue && queue.length) {
+    if (queue && queue.length > 0) {
       const reused = queue.shift()!;
+      movedBackups.push({
+        id: reused.id,
+        parentId: reused.parentId || rootNode.id,
+        title: reused.title || '',
+      });
       await chrome.bookmarks.move(reused.id, { parentId });
       if ((reused.title || '') !== item.title) {
         await chrome.bookmarks.update(reused.id, { title: item.title });
@@ -229,10 +223,47 @@ export async function restoreSnapshotData(rootId: string, data: SnapshotData): P
   };
 
   const tmp = await chrome.bookmarks.create({ parentId: rootNode.id, title: '_puffin_restore_tmp_' });
-  for (const it of data.loose || []) await placeItem(tmp.id, it);
-  await createTree(tmp.id, data.folders || []);
-  for (const special of preservedNonHttp) {
-    await chrome.bookmarks.move(special.id, { parentId: tmp.id });
+  try {
+    for (const it of data.loose || []) await placeItem(tmp.id, it);
+    await createTree(tmp.id, data.folders || []);
+
+    // 保留快照里未记录的非 HTTP 书签（如 javascript: 或新增的 edge://），已被复用的不再重复移动
+    for (const list of pool.values()) {
+      for (const leftover of list) {
+        if (!isHttpUrl(leftover.url)) {
+          movedBackups.push({
+            id: leftover.id,
+            parentId: leftover.parentId || rootNode.id,
+            title: leftover.title || '',
+          });
+          await chrome.bookmarks.move(leftover.id, { parentId: tmp.id });
+        }
+      }
+    }
+    for (const special of specialBookmarks) {
+      movedBackups.push({
+        id: special.id,
+        parentId: special.parentId || rootNode.id,
+        title: special.title || '',
+      });
+      await chrome.bookmarks.move(special.id, { parentId: tmp.id });
+    }
+  } catch (err) {
+    // 构造临时树失败时把已移入的旧节点回滚原位并清理临时文件夹，避免书签滞留
+    for (const backup of movedBackups) {
+      try {
+        await chrome.bookmarks.move(backup.id, { parentId: backup.parentId });
+        await chrome.bookmarks.update(backup.id, { title: backup.title });
+      } catch {
+        // 忽略回滚中的失效节点
+      }
+    }
+    try {
+      await chrome.bookmarks.removeTree(tmp.id);
+    } catch {
+      // 忽略清理失败
+    }
+    throw err;
   }
 
   const [treeAfterStage] = await chrome.bookmarks.getTree();
@@ -251,10 +282,6 @@ export async function restoreSnapshotData(rootId: string, data: SnapshotData): P
   await chrome.bookmarks.remove(tmp.id);
 }
 
-/**
- * 恢复指定备份快照：
- * 恢复前自动保存一条「恢复快照前」的本地快照，确保误点恢复也能再次撤回。
- */
 export async function restoreSnapshot(rootId: string, snapshot: BookmarkSnapshot): Promise<void> {
   await saveSnapshot(rootId, '恢复快照前');
   await restoreSnapshotData(rootId, snapshot.data);

@@ -37,9 +37,7 @@ function scrapeActivePage(): PageContext {
     }
   }
 
-  const root =
-    document.querySelector('main, article, [role="main"]') ||
-    document.body;
+  const root = document.querySelector('main, article, [role="main"]') || document.body;
   let excerpt = '';
   if (root) {
     const SKIP_TAGS = new Set([
@@ -84,17 +82,16 @@ function scrapeActivePage(): PageContext {
   return { description, h1, excerpt };
 }
 
-/** 仅在用户点击工具栏图标时，通过 activeTab + scripting 提取当前页轻量文本摘要（不抓表单/密码）。 */
 export async function extractActiveTabContext(tabId: number | undefined): Promise<PageContext> {
-  if (
-    tabId == null ||
-    typeof chrome === 'undefined' ||
-    !chrome.scripting?.executeScript
-  ) {
+  if (tabId == null || typeof chrome === 'undefined' || !chrome.scripting?.executeScript) {
     return EMPTY_CTX;
   }
 
-  const timeout = new Promise<PageContext>((resolve) => setTimeout(() => resolve(EMPTY_CTX), 300));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<PageContext>((resolve) => {
+    timer = setTimeout(() => resolve(EMPTY_CTX), 300);
+  });
+
   const run = chrome.scripting
     .executeScript({
       target: { tabId },
@@ -111,5 +108,9 @@ export async function extractActiveTabContext(tabId: number | undefined): Promis
     })
     .catch(() => EMPTY_CTX);
 
-  return Promise.race([run, timeout]);
+  try {
+    return await Promise.race([run, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }

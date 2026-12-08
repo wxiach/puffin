@@ -67,8 +67,8 @@ export default tseslint.config(
     },
   },
   {
-    // src/lib/ai.ts 是当前唯一允许发起外部 fetch 的出口（内置 hasDeepSeekPermission 校验）
-    files: ['src/lib/ai.ts'],
+    // src/lib/aiClient.ts 是当前唯一允许发起外部 fetch 的出口（内置 hasDeepSeekPermission 校验）
+    files: ['src/lib/aiClient.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...NO_PRIVACY_AND_STYLE_VIOLATIONS],
     },

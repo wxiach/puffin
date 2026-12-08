@@ -1,12 +1,14 @@
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export interface AiConfig {
-  enabled: boolean;
+  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
+  enabled?: boolean;
   apiKey: string;
   model: string;
 }
 
 export interface Prefs {
+  /** @deprecated 兼容过渡字段，UI 迁移完成后移除 */
   rootId: string;
   theme: ThemeMode;
   lastFolderId: string;
@@ -18,7 +20,6 @@ export interface BookmarkItem {
   title: string;
   url: string;
   host: string;
-  group: string;
   dateAdded: number;
 }
 
@@ -35,29 +36,20 @@ export interface FolderNode {
 export interface FlatFolder {
   id: string;
   title: string;
-  parentTitle?: string;
   pathLabel: string;
   depth: number;
   isRoot?: boolean;
   hasChildren?: boolean;
-  items: chrome.bookmarks.BookmarkTreeNode[];
 }
 
 export interface UrlInfo {
   ok: boolean;
-  raw: string;
   cleanUrl: string;
   trimHash: string;
-  origin: string;
   host: string;
-  port: string;
-  base: string;
-  sub: string;
   isIp: boolean;
-  rawPathname: string;
   pathname: string;
   search: string;
-  path: string;
 }
 
 export interface PageKind {

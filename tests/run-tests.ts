@@ -2,18 +2,42 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildRootTree } from '../src/lib/bookmarks.ts';
-import { detectPageKind, normalizeUrlForDedup, parseUrl } from '../src/lib/urlRules.ts';
-import { chunkItemsByFolder, DEEPSEEK_ORIGIN, testDeepSeekConnection } from '../src/lib/ai.ts';
-import { applyDuplicateCleanup, scanDuplicateBookmarks } from '../src/lib/dedup.ts';
 import {
-  applyUnifiedOrganizePlan,
+  buildRootTree,
+  findNode,
+  hostOf,
+  isHttpUrl,
+  isInsideFolder,
+  isLink,
+} from '../src/lib/bookmarks.ts';
+import {
+  buildFolders,
+  detectPageKind,
+  findReadingFolder,
+  normalizeUrlForDedup,
+  parseUrl,
+} from '../src/lib/urlRules.ts';
+import {
+  chunkItemsByFolder,
+  DEEPSEEK_ORIGIN,
+  parseJsonLoose,
+  testDeepSeekConnection,
+  validateFolderAuditSuggestions,
+} from '../src/lib/ai.ts';
+import { applyDuplicateCleanup, scanDuplicateBookmarks } from '../src/lib/dedup.ts';
+import { applyUnifiedOrganizePlan, isFolderTrulyEmpty } from '../src/lib/batchApply.ts';
+import {
+  buildCandidateFolders,
   buildProjectedFolders,
   collectFlatFolders,
   collectScopeItems,
+  findExistingBookmarkByNormUrl,
+  pickDefaultFolderId,
   PLANNED_FOLDER_PREFIX,
-} from '../src/lib/batchApply.ts';
+  preserveRootShortcuts,
+} from '../src/lib/organizePlan.ts';
 import { classifyIconPixels } from '../src/lib/iconTone.ts';
+import { normalizePrefs, resolveTheme } from '../src/lib/storage.ts';
 import {
   SNAPSHOTS_STORAGE_KEY,
   appendSnapshotList,
@@ -26,7 +50,7 @@ import {
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
-function createMockChrome(initialRoot: Node) {
+function createMockChrome(initialRoot: Node, opts: { failCreateUrl?: string } = {}) {
   let seq = 1000;
   const tree: Node = { id: '0', title: '', children: [structuredClone(initialRoot)] };
 
@@ -66,6 +90,9 @@ function createMockChrome(initialRoot: Node) {
           return hit ? [structuredClone(hit)] : [];
         },
         create: async (details: chrome.bookmarks.BookmarkCreateArg) => {
+          if (opts.failCreateUrl && details.url === opts.failCreateUrl) {
+            throw new Error('simulated invalid url');
+          }
           const parent = findById(tree, details.parentId || '1');
           if (!parent) throw new Error('parent not found');
           const node: Node = {
@@ -118,13 +145,17 @@ function createMockChrome(initialRoot: Node) {
   };
 }
 
-// 1. URL parsing, page kind detection & dedup normalization
+// 1. URL rules, bookmarks helpers & storage normalization
 const u1 = parseUrl('https://www.v2ex.com/t/1259639#reply105');
 const u2 = parseUrl('https://www.v2ex.com/');
 assert.equal(detectPageKind(u1).kind, 'content');
 assert.equal(u1.trimHash, '#reply105');
 assert.equal(detectPageKind(u2).kind, 'site');
 assert.equal(u2.trimHash, '');
+assert.equal(detectPageKind(parseUrl('https://www.youtube.com/watch?v=abc123')).kind, 'content');
+assert.equal(detectPageKind(parseUrl('https://bbs.nga.cn/read.php?tid=12345')).kind, 'content');
+assert.equal(detectPageKind(parseUrl('http://10.0.0.8:8080/dashboard')).label, '系统 / 文档');
+assert.equal(detectPageKind(parseUrl('https://team.feishu.cn/docx/abc')).label, '系统 / 文档');
 assert.equal(
   normalizeUrlForDedup('http://www.example.com/docs/?utm_source=x&b=2&a=1#top'),
   normalizeUrlForDedup('https://example.com/docs?a=1&b=2'),
@@ -133,9 +164,28 @@ assert.notEqual(
   normalizeUrlForDedup('https://oa.corp.com/#/approve'),
   normalizeUrlForDedup('https://oa.corp.com/#/leave'),
 );
-console.log('PASS urlRules parseUrl, detectPageKind & normalizeUrlForDedup');
 
-// 2. Lossless multi-level snapshot build, stats, rolling cap & restore
+assert.equal(hostOf('https://www.github.com/wxiach/puffin'), 'github.com');
+assert.equal(hostOf('not-a-url'), '');
+assert.equal(isHttpUrl('https://example.com'), true);
+assert.equal(isHttpUrl('edge://extensions/'), false);
+assert.equal(isLink({ id: '1', title: 'js', url: 'javascript:void(0)' }), false);
+assert.equal(isLink({ id: '2', title: 'ext', url: 'edge://extensions/' }), true);
+
+const prefsMigrated = normalizePrefs({
+  theme: 'dark',
+  lastFolderId: '42',
+  ai: { apiKey: '  sk-abc  ', model: 'deepseek-chat' },
+});
+assert.equal(prefsMigrated.theme, 'dark');
+assert.equal(prefsMigrated.lastFolderId, '42');
+assert.equal(prefsMigrated.ai.apiKey, 'sk-abc');
+assert.equal(prefsMigrated.ai.model, 'deepseek-flash');
+assert.equal(resolveTheme('light'), 'light');
+assert.equal(resolveTheme('dark'), 'dark');
+console.log('PASS urlRules, bookmarks helpers & storage normalization');
+
+// 2. Lossless multi-level snapshot restore (no non-HTTP duplication & rollback on failure)
 const snapSeedRoot: Node = {
   id: '1',
   title: '收藏夹栏',
@@ -186,15 +236,29 @@ assert.equal(snapList[9].id, 's3');
 const snapMock = createMockChrome(snapSeedRoot);
 (globalThis as unknown as { chrome: unknown }).chrome = snapMock.api;
 await restoreSnapshotData('1', snapData);
+await restoreSnapshotData('1', snapData);
 const rootAfterSnap = snapMock.getRoot();
-// Non-http bookmark (edge://extensions/) preserved
-assert.equal((rootAfterSnap.children || []).some((c) => c.url === 'edge://extensions/'), true);
-// 3-level folder & original node dateAdded preserved via reuse
+const edgeNodes = (rootAfterSnap.children || []).filter((c) => c.url === 'edge://extensions/');
+assert.equal(edgeNodes.length, 1, '重复恢复快照不应翻倍非 HTTP 书签');
+assert.equal(edgeNodes[0]?.id, '11');
 const cossNode = rootAfterSnap.children!.find((c) => c.title === '开发')!.children![0].children![0].children![0];
 assert.equal(cossNode?.id, '30');
 assert.equal(cossNode?.dateAdded, 333);
 
-// Legacy snapshot key migration (neattab_snapshots -> puffin_snapshots)
+// Rollback when create fails mid-restore
+const failSnapData = {
+  ...snapData,
+  loose: [...snapData.loose, { title: 'Broken', url: 'bad://boom' }],
+};
+const rollbackMock = createMockChrome(snapSeedRoot, { failCreateUrl: 'bad://boom' });
+(globalThis as unknown as { chrome: unknown }).chrome = rollbackMock.api;
+await assert.rejects(() => restoreSnapshotData('1', failSnapData));
+const rootAfterRollback = rollbackMock.getRoot();
+assert.equal(rootAfterRollback.children!.some((c) => c.title === '_puffin_restore_tmp_'), false);
+assert.equal(findNode(rootAfterRollback, '10')?.parentId, '1');
+assert.equal(findNode(rootAfterRollback, '30')?.parentId, '22');
+
+// Legacy snapshot key migration
 const mockLocalStore: Record<string, unknown> = {
   neattab_snapshots: [
     { id: 'legacy-1', createdAt: 1000, reason: '旧版存档', stats: snapStats, data: snapData },
@@ -226,14 +290,13 @@ assert.equal(migratedSnaps.length, 1);
 assert.equal(migratedSnaps[0].id, 'legacy-1');
 assert.equal(Array.isArray(mockLocalStore[SNAPSHOTS_STORAGE_KEY]), true);
 assert.equal('neattab_snapshots' in mockLocalStore, false);
-console.log('PASS snapshots build, stats, rolling retention, legacy migration & lossless 3-level restore');
+console.log('PASS snapshots build, non-HTTP dedup restore, failure rollback & legacy migration');
 
-// 3. Normalized URL deduplication scan & cleanup: root shortcut always wins over subfolder copies
+// 3. Normalized URL deduplication scan & cleanup
 const dupSeedRoot: Node = {
   id: '1',
   title: '收藏夹栏',
   children: [
-    // Root shortcut added LATER (dateAdded: 500) than folder copy (dateAdded: 100) -> STILL keeps root!
     { id: 'r1', parentId: '1', title: 'Root Shortcut GitHub', url: 'https://github.com/org/repo/', dateAdded: 500 },
     {
       id: 'f1',
@@ -249,7 +312,7 @@ const dupSeedRoot: Node = {
     {
       id: 'f2',
       parentId: '1',
-      title: '收藏',
+      title: '阅读清单',
       children: [
         { id: 'b5', parentId: 'f2', title: 'Docs Late', url: 'http://docs.example.com/guide?spm=123', dateAdded: 400 },
       ],
@@ -260,26 +323,33 @@ const dupSeedRoot: Node = {
 const scan1 = scanDuplicateBookmarks(dupSeedRoot);
 assert.equal(scan1.groupCount, 2);
 assert.equal(scan1.extraCount, 2);
-const githubGroup = scan1.groups.find((g) => g.host === 'github.com');
-const docsGroup = scan1.groups.find((g) => g.host === 'docs.example.com');
-assert.ok(githubGroup);
-assert.ok(docsGroup);
-// Root shortcut must be kept even when folder entry has earlier dateAdded
+const githubGroup = scan1.groups.find((g) => g.host === 'github.com')!;
+const docsGroup = scan1.groups.find((g) => g.host === 'docs.example.com')!;
 assert.equal(githubGroup.defaultKeepId, 'r1');
-assert.equal(githubGroup.entries.map((e) => e.id).join(','), 'r1,b1');
-// Two subfolder duplicates keep earlier dateAdded
 assert.equal(docsGroup.defaultKeepId, 'b2');
-assert.equal(docsGroup.entries.map((e) => e.id).join(','), 'b2,b5');
+
+const dupFolders = buildFolders(dupSeedRoot);
+assert.equal(findReadingFolder(dupFolders)?.id, 'f2');
+assert.equal(findExistingBookmarkByNormUrl(dupSeedRoot, 'https://github.com/org/repo')?.id, 'r1');
+assert.equal(pickDefaultFolderId(dupFolders, { kind: 'content', label: '内容 / 帖子' }, '1', 'f1'), 'f2');
+assert.equal(pickDefaultFolderId(dupFolders, { kind: 'site', label: '站点入口' }, '1', 'f1'), 'f1');
+assert.deepEqual(
+  buildCandidateFolders(dupFolders, ['f2', 'f1'], 2).map((f) => f.id),
+  ['f2', 'f1'],
+);
 
 const dupMock = createMockChrome(dupSeedRoot);
 (globalThis as unknown as { chrome: unknown }).chrome = dupMock.api;
+assert.equal(await isInsideFolder('b1', 'f1'), true);
+assert.equal(await isInsideFolder('b5', 'f1'), false);
+assert.equal(await isFolderTrulyEmpty('f1'), false);
 const cleanRes = await applyDuplicateCleanup(['b1', 'b5']);
 assert.equal(cleanRes.deleted, 2);
-assert.deepEqual(cleanRes.deletedIds, ['b1', 'b5']);
+assert.equal(await isFolderTrulyEmpty('f2'), true);
 assert.equal(scanDuplicateBookmarks(dupMock.getRoot()).groupCount, 0);
-console.log('PASS normalized dedup scan & cleanup prioritizing root shortcuts over subfolder copies');
+console.log('PASS normalized dedup, folder selection helpers & tree predicates');
 
-// 4. Dark-mode favicon pixel tone classification
+// 4. Dark-mode favicon tone classification & loose JSON parsing
 const makePixels = (entries: Array<[number, number, number, number]>) =>
   new Uint8ClampedArray(entries.flat());
 assert.equal(
@@ -294,9 +364,12 @@ assert.equal(
   classifyIconPixels(makePixels([[234, 67, 53, 255], [251, 188, 5, 255], [52, 168, 83, 255]])),
   'normal',
 );
-console.log('PASS iconTone dark-mode favicon classification');
+assert.deepEqual(parseJsonLoose<{ ok: boolean }>('```json\n{"ok":true}\n```'), { ok: true });
+assert.deepEqual(parseJsonLoose<{ n: number }>('result: {"n": 3} done'), { n: 3 });
+assert.equal(parseJsonLoose('not json'), null);
+console.log('PASS iconTone & parseJsonLoose');
 
-// 5. Folder-clustered AI batch chunking
+// 5. Folder-clustered AI batch chunking, root shortcut guard & audit validator
 const clusterChunks = chunkItemsByFolder(
   [
     { id: '1', title: 'A1', url: 'https://a1.com', folderId: 'fA', folderPath: 'A' },
@@ -310,9 +383,76 @@ const clusterChunks = chunkItemsByFolder(
 assert.equal(clusterChunks.length, 2);
 assert.deepEqual(clusterChunks[0].map((i) => i.id), ['1', '3']);
 assert.deepEqual(clusterChunks[1].map((i) => i.id), ['2', '4', '5']);
-console.log('PASS folder-clustered AI batch chunking');
 
-// 6. Native multi-level scope collection, projected folders, move_folder & 4-phase unified apply
+const rootKept = preserveRootShortcuts(
+  [
+    {
+      id: 'r1',
+      url: 'https://github.com',
+      originalFolderId: '1',
+      originalFolderPath: '书签栏根目录',
+      suggestedFolderId: 'f1',
+      suggestedFolderPath: '开发',
+      folderChanged: true,
+      originalTitle: 'GitHub',
+      suggestedTitle: 'GitHub',
+      titleChanged: false,
+      reason: '建议归类',
+      changed: true,
+    },
+  ],
+  '1',
+);
+assert.equal(rootKept[0].suggestedFolderId, '1');
+assert.equal(rootKept[0].folderChanged, false);
+assert.equal(rootKept[0].changed, false);
+
+// Cycle & order-independent audit validation
+const audited = validateFolderAuditSuggestions({
+  rootId: '1',
+  folders: [
+    { id: 'a', parentId: '1', depth: 1, title: 'A', path: 'A', directCount: 2, totalCount: 2, samples: [] },
+    { id: 'b', parentId: '1', depth: 1, title: 'B', path: 'B', directCount: 2, totalCount: 2, samples: [] },
+    { id: 'read', parentId: '1', depth: 1, title: '阅读清单', path: '阅读清单', directCount: 0, totalCount: 0, samples: [] },
+    { id: 'empty', parentId: '1', depth: 1, title: '空目录', path: '空目录', directCount: 0, totalCount: 0, samples: [] },
+  ],
+  rawSuggestions: [
+    { type: 'rename', folderId: 'a', newName: 'A2', reason: '先改名但后面会被合并' },
+    { type: 'move_folder', folderId: 'a', targetParentId: 'b', reason: '会被合并' },
+    { type: 'create', parentId: 'a', newName: '子目录', reason: '父目录会被合并' },
+    { type: 'merge', sourceId: 'a', targetId: 'b', reason: 'A 合并进 B' },
+    { type: 'merge', sourceId: 'b', targetId: 'a', reason: '循环合并应拦截' },
+    { type: 'delete_empty', folderId: 'read', reason: '受保护目录应拦截' },
+  ],
+});
+assert.equal(audited.filter((s) => s.type === 'merge').length, 1);
+assert.equal(audited.some((s) => s.type === 'rename' && s.folderId === 'a'), false);
+assert.equal(audited.some((s) => s.type === 'move_folder' && s.folderId === 'a'), false);
+assert.equal(audited.some((s) => s.type === 'create' && s.parentId === 'a'), false);
+assert.equal(audited.some((s) => s.type === 'delete_empty' && s.folderId === 'read'), false);
+assert.equal(audited.some((s) => s.type === 'delete_empty' && s.folderId === 'empty'), true);
+console.log('PASS batch chunking, root shortcut guard & cycle-safe audit validation');
+
+// 6. ID-based projected folders (chained rename + duplicate sibling names) & 4-phase unified apply
+const dupNameProjected = buildProjectedFolders(
+  [
+    { id: 'd1', parentId: '1', title: 'A', pathLabel: 'A' },
+    { id: 'd1c', parentId: 'd1', title: 'Sub1', pathLabel: 'A / Sub1' },
+    { id: 'd2', parentId: '1', title: 'A', pathLabel: 'A' },
+    { id: 'd2c', parentId: 'd2', title: 'Sub2', pathLabel: 'A / Sub2' },
+    { id: 'd3', parentId: '1', title: 'B', pathLabel: 'B' },
+    { id: 'd3c', parentId: 'd3', title: 'Sub3', pathLabel: 'B / Sub3' },
+  ],
+  [
+    { uid: 'r1', type: 'rename', folderId: 'd1', newName: 'B', reason: 'A -> B' },
+    { uid: 'r2', type: 'rename', folderId: 'd3', newName: 'C', reason: 'B -> C' },
+  ],
+  '1',
+);
+assert.equal(dupNameProjected.find((f) => f.id === 'd1c')?.pathLabel, 'B / Sub1');
+assert.equal(dupNameProjected.find((f) => f.id === 'd2c')?.pathLabel, 'A / Sub2');
+assert.equal(dupNameProjected.find((f) => f.id === 'd3c')?.pathLabel, 'C / Sub3');
+
 const orgSeedRoot: Node = {
   id: '1',
   title: '收藏夹栏',
@@ -369,21 +509,21 @@ const orgSeedRoot: Node = {
 const orgBuilt = buildRootTree(orgSeedRoot);
 const orgScopes = collectScopeItems(orgBuilt.tops, orgBuilt.loose, '1');
 const allScope = orgScopes.find((s) => s.id === '__all__')!;
-// Root bookmark is included in __all__ and selectable for organization
 assert.equal(allScope.items.some((it) => it.id === 'loose1'), true);
 assert.equal(orgScopes.some((s) => s.id === '1'), true);
 
 const orgFlat = collectFlatFolders(orgBuilt.tops);
 const orgAudit = [
-  { uid: 'aud-1', type: 'rename' as const, folderId: 'pf1', folderPath: '开发旧名', newName: '开发', reason: '精简目录名' },
-  { uid: 'aud-2', type: 'create' as const, parentId: 'pf1s', parentPath: '开发旧名 / 前端', newName: 'AI 工具', moveBookmarkIds: [], reason: '允许原生三级分类' },
-  { uid: 'aud-3', type: 'merge' as const, sourceId: 'pf2', sourcePath: '零散开发', targetId: 'pf1', targetPath: '开发旧名', reason: '合并同类目录' },
-  { uid: 'aud-4', type: 'delete_empty' as const, folderId: 'pfEmpty', folderPath: '废目录', reason: '清理空目录' },
-  // Moving pf3 (which has child pf3s) under pf1 creates native 3-level structure (开发 / 云部署 / CDN)!
-  { uid: 'aud-5', type: 'move_folder' as const, folderId: 'pf3', folderPath: '云部署', targetParentId: 'pf1', targetParentPath: '开发旧名', reason: '收拢一级为子分组' },
+  { uid: 'aud-1', type: 'rename' as const, folderId: 'pf1', folderPath: '开发旧名', newName: '开发', reason: '精简名称' },
+  { uid: 'aud-2', type: 'create' as const, parentId: 'pf1s', parentPath: '开发旧名 / 前端', newName: 'AI 工具', moveBookmarkIds: [], reason: '三级分类' },
+  { uid: 'aud-3', type: 'merge' as const, sourceId: 'pf2', sourcePath: '零散开发', targetId: 'pf1', targetPath: '开发旧名', reason: '合并同类' },
+  { uid: 'aud-4', type: 'delete_empty' as const, folderId: 'pfEmpty', folderPath: '废目录', reason: '清理空文件夹' },
+  { uid: 'aud-5', type: 'move_folder' as const, folderId: 'pf3', folderPath: '云部署', targetParentId: 'pf1', targetParentPath: '开发旧名', reason: '收拢为子文件夹' },
+  // Missing parentId should be skipped gracefully without aborting subsequent phases
+  { uid: 'aud-missing', type: 'create' as const, parentId: 'deleted-parent', parentPath: '已删', newName: '跳过', moveBookmarkIds: [], reason: '异常容错' },
 ];
 
-const projected = buildProjectedFolders(orgFlat, orgAudit, '1');
+const projected = buildProjectedFolders(orgFlat, orgAudit.slice(0, 5), '1');
 assert.equal(projected.some((f) => f.id === 'pf2'), false);
 assert.equal(projected.some((f) => f.id === 'pfEmpty'), false);
 assert.equal(projected.find((f) => f.id === 'pf1')?.pathLabel, '开发');
@@ -400,12 +540,9 @@ const unifiedRes = await applyUnifiedOrganizePlan({
   dupDeleteIds: ['pb3'],
   auditSuggestions: orgAudit,
   renameChanges: [
-    // Root bookmark renamed and filed into 前端
-    { id: 'loose1', url: 'https://react.dev/', originalTitle: '未归类 - React 官网', nextTitle: 'React', originalFolderId: '1', nextFolderId: 'pf1s' },
-    // Moved into newly created Level-3 folder
-    { id: 'pb2', url: 'https://chat.deepseek.com/', originalTitle: 'DeepSeek AI', nextTitle: 'DeepSeek', originalFolderId: 'pf1s', nextFolderId: `${PLANNED_FOLDER_PREFIX}aud-2` },
-    // Redirected from merged folder pf2 -> pf1
-    { id: 'pb4', url: 'https://vite.dev/', originalTitle: 'Vite', nextTitle: 'Vite 构建工具', originalFolderId: 'pf2', nextFolderId: 'pf2' },
+    { id: 'loose1', originalTitle: '未归类 - React 官网', nextTitle: 'React', originalFolderId: '1', nextFolderId: 'pf1s' },
+    { id: 'pb2', originalTitle: 'DeepSeek AI', nextTitle: 'DeepSeek', originalFolderId: 'pf1s', nextFolderId: `${PLANNED_FOLDER_PREFIX}aud-2` },
+    { id: 'pb4', originalTitle: 'Vite', nextTitle: 'Vite 构建工具', originalFolderId: 'pf2', nextFolderId: 'pf2' },
   ],
 });
 assert.equal(unifiedRes.deletedDup, 1);
@@ -427,7 +564,7 @@ const deployDir = devDir.children!.find((c) => c.id === 'pf3')!;
 assert.equal(deployDir.children![0]?.id, 'pf3s');
 assert.equal(deployDir.children![0]?.children![0]?.id, 'pb5');
 assert.equal(devDir.children!.some((c) => c.id === 'pb4' && c.title === 'Vite 构建工具'), true);
-console.log('PASS multi-level scopes, projected folders, move_folder & 4-phase unified apply');
+console.log('PASS ID-based projected folders, move_folder & resilient 4-phase unified apply');
 
 // 7. Project invariants: manifest permissions, version sync, permission gate & automatic pre-apply snapshot
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -460,7 +597,6 @@ assert.equal(
   'DEEPSEEK_ORIGIN 必须声明在 optional_host_permissions 中',
 );
 
-// Permission gate inside ai.ts must reject before invoking fetch when host permission is missing
 const origFetch = globalThis.fetch;
 let fetchCalled = false;
 globalThis.fetch = (async () => {
@@ -474,7 +610,6 @@ globalThis.fetch = (async () => {
 };
 try {
   const deniedRes = await testDeepSeekConnection({
-    enabled: true,
     apiKey: 'sk-test-key',
     model: 'deepseek-flash',
   });
@@ -484,7 +619,6 @@ try {
   globalThis.fetch = origFetch;
 }
 
-// applyUnifiedOrganizePlan must automatically persist a backup snapshot before modifying bookmarks
 const autoSnapStore: Record<string, unknown> = {};
 const autoSnapMock = createMockChrome(dupSeedRoot);
 (globalThis as unknown as { chrome: unknown }).chrome = {

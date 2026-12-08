@@ -1,4 +1,5 @@
 import { hostOf, isLink } from './bookmarks.ts';
+import { ROOT_FOLDER_LABEL } from './storage.ts';
 import { normalizeUrlForDedup } from './urlRules.ts';
 
 export interface DuplicateEntry {
@@ -16,7 +17,6 @@ export interface DuplicateGroup {
   key: string;
   url: string;
   host: string;
-  /** 按建议保留优先级排序，首项为默认保留项（根目录快捷方式优先，其次更早收藏时间）。 */
   entries: DuplicateEntry[];
   defaultKeepId: string;
 }
@@ -34,7 +34,7 @@ export interface DuplicateCleanupResult {
 
 function sortDuplicateEntries(entries: DuplicateEntry[]): DuplicateEntry[] {
   return [...entries].sort((a, b) => {
-    // 根目录书签视为书签栏快捷方式，与子目录重复时永远优先保留根目录，默认删除子目录副本
+    // 根目录书签视为书签栏快捷方式，与子文件夹重复时优先保留根目录
     if (a.isRoot !== b.isRoot) return a.isRoot ? -1 : 1;
     const aTime = a.dateAdded > 0 ? a.dateAdded : Number.POSITIVE_INFINITY;
     const bTime = b.dateAdded > 0 ? b.dateAdded : Number.POSITIVE_INFINITY;
@@ -43,13 +43,7 @@ function sortDuplicateEntries(entries: DuplicateEntry[]): DuplicateEntry[] {
   });
 }
 
-/**
- * 扫描收藏夹根目录及全部子目录中的重复书签（支持 URL 规范化比对：
- * 忽略 http/https、www.、末尾斜杠与常见追踪参数，保留 SPA #/ 路由）。
- * 当根目录与子目录同时存在同一网址时，默认保留根目录快捷方式并删除子目录中的重复项。
- */
 export function scanDuplicateBookmarks(rootNode: chrome.bookmarks.BookmarkTreeNode): DuplicateScanResult {
-  const rootLabel = '书签栏根目录';
   const byKey = new Map<string, DuplicateEntry[]>();
   let order = 0;
 
@@ -70,14 +64,14 @@ export function scanDuplicateBookmarks(rootNode: chrome.bookmarks.BookmarkTreeNo
         });
         byKey.set(normKey, list);
       } else if (!child.url) {
-        const name = child.title || '未命名分组';
+        const name = child.title || '未命名文件夹';
         const nextPath = isRootLevel ? name : `${path} / ${name}`;
         walk(child, nextPath, false);
       }
     }
   };
 
-  walk(rootNode, rootLabel, true);
+  walk(rootNode, ROOT_FOLDER_LABEL, true);
 
   const groups: DuplicateGroup[] = [];
   for (const [normKey, list] of byKey) {
@@ -101,7 +95,6 @@ export function scanDuplicateBookmarks(rootNode: chrome.bookmarks.BookmarkTreeNo
   };
 }
 
-/** 执行用户确认后的重复书签删除（单条容错）。 */
 export async function applyDuplicateCleanup(idsToDelete: string[]): Promise<DuplicateCleanupResult> {
   if (
     !idsToDelete.length ||
@@ -121,7 +114,7 @@ export async function applyDuplicateCleanup(idsToDelete: string[]): Promise<Dupl
       await chrome.bookmarks.remove(id);
       deletedIds.push(id);
     } catch {
-      /* 忽略已被删除的失效节点 */
+      // 忽略已失效节点
     }
   }
 
