@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Settings } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Settings, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { FlatFolder } from '@/lib/types';
@@ -69,6 +69,111 @@ export function PopupNoticeView({ notice }: { notice: NoticeState }) {
   );
 }
 
+export function TitleStatusBar({
+  aiStatus,
+  aiError,
+  aiReady,
+  hasExisting,
+  showTitleToggle,
+  isUsingAiTitle,
+  isUsingRawTitle,
+  onUseAiTitle,
+  onUseRawTitle,
+  onTriggerOptimize,
+}: {
+  aiStatus: 'idle' | 'loading' | 'done' | 'error';
+  aiError: string;
+  aiReady: boolean;
+  hasExisting: boolean;
+  showTitleToggle: boolean;
+  isUsingAiTitle: boolean;
+  isUsingRawTitle: boolean;
+  onUseAiTitle: () => void;
+  onUseRawTitle: () => void;
+  onTriggerOptimize: () => void;
+}) {
+  if (aiStatus === 'loading') {
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-accent">
+        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        推荐中…
+      </span>
+    );
+  }
+  if (showTitleToggle) {
+    return (
+      <div
+        role="group"
+        aria-label="切换标题来源"
+        className="inline-flex items-center p-[2px] bg-black/[0.06] dark:bg-white/[0.09] leading-none"
+      >
+        <button
+          type="button"
+          onClick={onUseAiTitle}
+          className={cn(
+            'inline-flex items-center gap-1 h-[22px] px-2 cursor-pointer transition-[background-color,color,box-shadow] duration-120',
+            isUsingAiTitle
+              ? 'bg-surface text-accent font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+              : 'text-ink2 hover:text-ink',
+          )}
+        >
+          <Sparkles className="w-3 h-3 shrink-0" />
+          <span>推荐</span>
+        </button>
+        <button
+          type="button"
+          onClick={onUseRawTitle}
+          className={cn(
+            'inline-flex items-center h-[22px] px-2 cursor-pointer transition-[background-color,color,box-shadow] duration-120',
+            isUsingRawTitle
+              ? 'bg-surface text-ink font-medium shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+              : 'text-ink2 hover:text-ink',
+          )}
+        >
+          原标题
+        </button>
+      </div>
+    );
+  }
+  if (aiStatus === 'done') {
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-accent">
+        <Sparkles className="w-3.5 h-3.5" />
+        已推荐
+      </span>
+    );
+  }
+  if (aiStatus === 'error') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-ink3">
+        <span title={aiError}>推荐不可用</span>
+        {aiReady && (
+          <button
+            type="button"
+            onClick={onTriggerOptimize}
+            className="p-0 border-0 bg-transparent text-accent hover:underline cursor-pointer"
+          >
+            重试
+          </button>
+        )}
+      </span>
+    );
+  }
+  if (hasExisting && aiReady) {
+    return (
+      <button
+        type="button"
+        onClick={onTriggerOptimize}
+        className="inline-flex items-center gap-1 h-6 px-2 text-accent font-medium hover:bg-accent-soft cursor-pointer transition-colors"
+      >
+        <Sparkles className="w-3 h-3" />
+        优化标题
+      </button>
+    );
+  }
+  return null;
+}
+
 export function FolderCandidateChips({
   candidates,
   allFolders,
@@ -115,10 +220,10 @@ export function FolderCandidateChips({
             moreSpansFullRow && 'col-span-2',
           )}
         >
-          <span className="truncate">其他分组</span>
+          <span className="truncate">其他文件夹</span>
           <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" />
           <select
-            aria-label="选择其他分组"
+            aria-label="选择其他文件夹"
             value={selectedFolder}
             onChange={(e) => onSelectFolder(e.target.value)}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"

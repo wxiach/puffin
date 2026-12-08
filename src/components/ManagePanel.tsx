@@ -8,12 +8,13 @@ import {
   collectAuditFolders,
   collectFlatFolders,
   collectScopeItems,
-} from '@/lib/batchApply';
+} from '@/lib/organizePlan';
 import { buildRootTree, findNode, type BuiltRoot } from '@/lib/bookmarks';
 import {
+  BOOKMARK_ROOT_ID,
   DEFAULT_AI,
   DEFAULTS,
-  hasExt,
+  hasBookmarksApi,
 } from '@/lib/storage';
 import type { Prefs } from '@/lib/types';
 import { cn } from '@/lib/cn';
@@ -31,12 +32,9 @@ const NAV_ITEMS: ReadonlyArray<{
 ];
 
 const EMPTY_TREE: BuiltRoot = {
-  resolvedRootId: '1',
-  rootName: '收藏夹栏',
+  resolvedRootId: BOOKMARK_ROOT_ID,
   tops: [],
   loose: [],
-  folderMap: new Map(),
-  itemIndex: new Map(),
 };
 
 export function ManagePanel({
@@ -44,25 +42,30 @@ export function ManagePanel({
   onPatchPrefs,
   initialTab = 'settings',
   onBack,
+  onBusyChange,
   className,
 }: {
   prefs: Prefs;
-  onPatchPrefs: (patch: Partial<Prefs>, msg?: string) => void;
+  onPatchPrefs: (patch: Partial<Prefs>) => void;
   initialTab?: ManageTab;
   onBack?: () => void;
+  onBusyChange?: (busy: boolean) => void;
   className?: string;
 }) {
   const [tree, setTree] = useState<BuiltRoot>(EMPTY_TREE);
   const [tab, setTab] = useState<ManageTab>(initialTab);
   const [busy, setBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const flashTimerRef = useRef<number>(0);
-  const prefsRef = useRef<Prefs>(prefs);
-  prefsRef.current = prefs;
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   const flash = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -70,26 +73,25 @@ export function ManagePanel({
     flashTimerRef.current = window.setTimeout(() => setToastMsg(''), 2200);
   }, []);
 
-  const loadBookmarks = useCallback(async (rootIdOverride?: string) => {
-    if (!hasExt) return;
+  const loadBookmarks = useCallback(async () => {
+    if (!hasBookmarksApi()) return;
     try {
       const [treeRoot] = await chrome.bookmarks.getTree();
-      const targetId = rootIdOverride || prefsRef.current.rootId || DEFAULTS.rootId;
-      const rootNode = findNode(treeRoot, targetId) || treeRoot?.children?.[0];
+      const rootNode = findNode(treeRoot, BOOKMARK_ROOT_ID) || treeRoot?.children?.[0];
       if (rootNode) {
         setTree(buildRootTree(rootNode));
       }
     } catch {
-      /* 忽略受限环境 */
+      // 忽略受限环境
     }
   }, []);
 
   useEffect(() => {
-    void loadBookmarks(prefs.rootId);
-  }, [loadBookmarks, prefs.rootId]);
+    void loadBookmarks();
+  }, [loadBookmarks]);
 
   useEffect(() => {
-    if (!hasExt || !chrome.bookmarks) return;
+    if (!hasBookmarksApi()) return;
     let timer = 0;
     const scheduleReload = () => {
       window.clearTimeout(timer);
@@ -111,24 +113,25 @@ export function ManagePanel({
 
   const handlePatch = useCallback(
     (patch: Partial<Prefs>, msg = '已保存') => {
-      onPatchPrefs(patch, msg);
+      onPatchPrefs(patch);
       if (msg) flash(msg);
     },
     [onPatchPrefs, flash],
   );
 
   const handleReset = () => {
+    setConfirmReset(false);
     handlePatch(
       {
-        rootId: DEFAULTS.rootId,
         theme: DEFAULTS.theme,
+        lastFolderId: '',
         ai: { ...DEFAULT_AI },
       },
       '已恢复默认设置',
     );
   };
 
-  const resolvedRootId = tree.resolvedRootId || prefs.rootId;
+  const resolvedRootId = tree.resolvedRootId || BOOKMARK_ROOT_ID;
   const flatFolders = useMemo(() => collectFlatFolders(tree.tops), [tree.tops]);
   const auditFolders = useMemo(() => collectAuditFolders(tree.tops), [tree.tops]);
   const scopes = useMemo(
@@ -138,7 +141,6 @@ export function ManagePanel({
 
   return (
     <div className={cn('flex flex-col bg-surface text-ink overflow-hidden', className)}>
-      {/* 窗口顶栏：与收藏弹窗统一的浅灰标题栏 */}
       <header className="flex-none h-[42px] px-4 border-b border-line bg-subtle/85 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {onBack ? (
@@ -174,7 +176,6 @@ export function ManagePanel({
       </header>
 
       <div className="flex-1 min-h-0 grid grid-cols-[148px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)]">
-        {/* 左侧导航栏 */}
         <nav
           role="tablist"
           aria-label="设置与整理导航"
@@ -189,7 +190,10 @@ export function ManagePanel({
                 role="tab"
                 aria-selected={active}
                 disabled={busy}
-                onClick={() => setTab(id)}
+                onClick={() => {
+                  setConfirmReset(false);
+                  setTab(id);
+                }}
                 className={cn(
                   'w-full max-sm:w-auto shrink-0 inline-flex items-center gap-2 h-[32px] px-2.5 border text-left text-[13px] tracking-[-0.01em] font-sans cursor-pointer transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent-line focus-visible:outline-offset-[-2px]',
                   active
@@ -204,7 +208,6 @@ export function ManagePanel({
           })}
         </nav>
 
-        {/* 右侧主内容区 */}
         <main className="min-w-0 min-h-0 flex flex-col bg-surface">
           {tab === 'organize' && (
             <UnifiedOrganizeTab
@@ -225,13 +228,12 @@ export function ManagePanel({
           )}
           {tab === 'snapshots' && (
             <SnapshotsTab
-              active={tab === 'snapshots'}
               rootId={resolvedRootId}
               busy={busy}
               onBusyChange={setBusy}
               onRestored={() => {
                 void loadBookmarks();
-                flash('已恢复所选备份快照');
+                flash('已恢复所选快照');
               }}
               onFlash={flash}
             />
@@ -240,10 +242,22 @@ export function ManagePanel({
             <>
               <SettingsContent prefs={prefs} onPatch={handlePatch} />
               <div className="flex-none flex items-center justify-between gap-3 px-5 py-2.5 border-t border-line bg-surface">
-                <Button variant="link" onClick={handleReset} className="text-xs">
-                  恢复默认设置
-                </Button>
-                <span className="text-xs text-ink3">所有改动自动保存</span>
+                {confirmReset ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-ink2">清空 API Key 并恢复默认？</span>
+                    <Button variant="danger" size="sm" onClick={handleReset}>
+                      确认恢复
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setConfirmReset(false)}>
+                      取消
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="link" onClick={() => setConfirmReset(true)} className="text-xs">
+                    恢复默认设置
+                  </Button>
+                )}
+                <span className="text-xs text-ink3">设置自动保存</span>
               </div>
             </>
           )}

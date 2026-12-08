@@ -5,7 +5,7 @@ import {
   DEFAULTS,
   loadPrefs,
   savePrefs,
-  systemDarkMq,
+  subscribeSystemTheme,
 } from '@/lib/storage';
 import type { Prefs } from '@/lib/types';
 
@@ -19,22 +19,18 @@ export function OptionsApp() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
 
   useEffect(() => {
-    loadPrefs().then((loaded) => {
+    void loadPrefs().then((loaded) => {
       setPrefs(loaded);
       applyTheme(loaded.theme);
     });
   }, []);
 
-  useEffect(() => {
-    const onMq = () => applyTheme(prefs.theme);
-    systemDarkMq?.addEventListener('change', onMq);
-    return () => systemDarkMq?.removeEventListener('change', onMq);
-  }, [prefs.theme]);
+  useEffect(() => subscribeSystemTheme(() => applyTheme(prefs.theme)), [prefs.theme]);
 
   const handlePatch = useCallback((patch: Partial<Prefs>) => {
     if (patch.theme !== undefined) applyTheme(patch.theme);
     setPrefs((prev) => ({ ...prev, ...patch }));
-    savePrefs(patch);
+    void savePrefs(patch);
   }, []);
 
   return (

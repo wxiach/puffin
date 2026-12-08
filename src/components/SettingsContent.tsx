@@ -41,7 +41,6 @@ export function SettingsContent({
       ...prefs.ai,
       ...nextPartial,
       apiKey: nextKey,
-      enabled: nextKey.length > 0,
     };
     onPatch({ ai: nextAi }, msg);
   };
@@ -52,7 +51,7 @@ export function SettingsContent({
       if (fromUserAction && trimmed) {
         void requestDeepSeekPermission();
       }
-      updateAi({ apiKey: trimmed }, trimmed ? 'API Key 已保存，自动整理已启用' : '已清空 API Key，已切回离线模式');
+      updateAi({ apiKey: trimmed }, trimmed ? 'API Key 已保存' : '已清空 API Key');
       setTestResult(null);
     }
   };
@@ -69,19 +68,19 @@ export function SettingsContent({
     const granted = await requestDeepSeekPermission();
     if (!granted) {
       setTesting(false);
-      setTestResult({ ok: false, text: '未授予模型接口访问权限' });
+      setTestResult({ ok: false, text: '未授予 DeepSeek 接口访问权限' });
       return;
     }
 
-    const aiCfg: AiConfig = { ...prefs.ai, apiKey: trimmed, enabled: true };
-    if (trimmed !== prefs.ai.apiKey || !prefs.ai.enabled) {
-      onPatch({ ai: aiCfg }, '已保存');
+    const aiCfg: AiConfig = { ...prefs.ai, apiKey: trimmed };
+    if (trimmed !== prefs.ai.apiKey) {
+      onPatch({ ai: aiCfg }, 'API Key 已保存');
     }
 
     const res = await testDeepSeekConnection(aiCfg);
     setTesting(false);
     if (res.ok) {
-      setTestResult({ ok: true, text: `连接成功 · ${res.latencyMs}ms` });
+      setTestResult({ ok: true, text: `连接成功 · ${res.latencyMs} ms` });
     } else {
       setTestResult({ ok: false, text: res.error });
     }
@@ -92,7 +91,6 @@ export function SettingsContent({
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] bg-subtle/35 dark:bg-background p-5 space-y-5">
-      {/* 分组一：模型服务 */}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="m-0 text-xs font-medium text-ink2">模型服务</h2>
@@ -161,7 +159,7 @@ export function SettingsContent({
           <div className="grid grid-cols-[136px_minmax(0,1fr)] max-sm:grid-cols-1 gap-3 px-4 py-3.5 items-center">
             <div className="space-y-0.5">
               <div className="text-[13px] font-medium text-ink">对话模型</div>
-              <div className="text-xs text-ink3">批量整理自动深度思考</div>
+              <div className="text-xs text-ink3">批量整理时启用思考模式</div>
             </div>
 
             <div className="min-w-0 max-w-[260px]">
@@ -182,7 +180,6 @@ export function SettingsContent({
         </div>
       </section>
 
-      {/* 分组二：外观 */}
       <section className="space-y-2">
         <h2 className="m-0 text-xs font-medium text-ink2">外观</h2>
 
@@ -200,13 +197,14 @@ export function SettingsContent({
             >
               {THEME_OPTIONS.map(({ value, label, Icon }) => {
                 const active = prefs.theme === value;
+                const toastText = value === 'auto' ? '主题已设为跟随系统' : `已切换为${label}主题`;
                 return (
                   <button
                     key={value}
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    onClick={() => onPatch({ theme: value }, `已切换为${label}主题`)}
+                    onClick={() => onPatch({ theme: value }, toastText)}
                     className={cn(
                       'inline-flex items-center gap-1.5 h-[26px] px-3 text-[12.5px] cursor-pointer transition-[background-color,color,box-shadow] duration-120',
                       active
@@ -224,7 +222,6 @@ export function SettingsContent({
         </div>
       </section>
 
-      {/* 分组三：关于与隐私 */}
       <section className="space-y-2">
         <h2 className="m-0 text-xs font-medium text-ink2">关于与隐私</h2>
 
