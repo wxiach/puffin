@@ -3,7 +3,7 @@
 # Puffin
 
 ![Version](https://img.shields.io/github/package-json/v/wxiach/puffin?style=flat&label=version&color=1d1d1f)
-![Browser](https://img.shields.io/badge/Browser-Edge%20%7C%20Chrome-4285F4?style=flat&logo=googlechrome&logoColor=white)
+![Browser](https://img.shields.io/badge/-Edge%20%7C%20Chrome-4285F4?style=flat&logo=googlechrome&logoColor=white&logoSize=auto&labelColor=555)
 
 浏览器书签收藏与整理扩展，直接读写浏览器自带收藏夹。
 
