@@ -11,10 +11,8 @@ const buttonVariants = cva(
           'border border-accent bg-accent text-white shadow-[0_1px_2px_rgba(224,90,43,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-accent-hover hover:border-accent-hover',
         outline:
           'border border-line2 bg-surface text-ink shadow-[0_1px_1px_rgba(0,0,0,0.04)] hover:bg-hover hover:border-line3',
-        ghost:
-          'border border-transparent bg-transparent text-ink2 hover:bg-hover hover:text-ink',
         danger:
-          'border border-danger bg-danger text-white shadow-[0_1px_2px_rgba(255,59,48,0.24),inset_0_1px_0_rgba(255,255,255,0.16)] hover:bg-danger-hover hover:border-danger-hover',
+          'border border-danger bg-danger text-white shadow-[0_1px_2px_rgba(220,38,38,0.24),inset_0_1px_0_rgba(255,255,255,0.16)] hover:bg-danger-hover hover:border-danger-hover',
         'danger-outline':
           'border border-danger-line bg-surface text-danger hover:bg-danger-soft',
         'danger-ghost':
@@ -23,10 +21,8 @@ const buttonVariants = cva(
           'border-0 bg-transparent text-ink3 underline underline-offset-4 decoration-line3 hover:text-ink p-0 h-auto active:scale-100',
       },
       size: {
-        xs: 'h-6 px-2.5 text-xs',
         sm: 'h-7 px-3 text-xs',
         default: 'h-[30px] px-3.5 text-[13px]',
-        icon: 'h-7 w-7 p-0',
       },
     },
     defaultVariants: {

@@ -53,8 +53,8 @@ export function Favicon({
   return (
     <span
       className={cn(
-        'shrink-0 inline-flex items-center justify-center rounded-none bg-[var(--ico-bg)] select-none overflow-hidden',
-        tone === 'dark-color' && 'dark:bg-[var(--ico-bg-light)]',
+        'shrink-0 inline-flex items-center justify-center rounded-none bg-ico-bg select-none overflow-hidden',
+        tone === 'dark-color' && 'dark:bg-ico-bg-light',
         className,
       )}
     >
